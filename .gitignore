@@ -7,8 +7,8 @@ __pycache__/
 chrome_profile*/
 results_*/
 dist/
-logo.*/
-product*/
+logo.png
+product_*/
 assets/
-grossery_dashboard.*/
+grocery_dashboard.html
 
