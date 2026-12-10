@@ -3,6 +3,7 @@ const basketStore = 'greedy-toad.baskets.v1';
 const builtInNames = Object.keys(data.baskets);
 const normalized = text => text.trim().toLocaleLowerCase('ru').replaceAll('ё','е').replace(/\s+/g,' ');
 const aliases = new Map([
+ ['свинина тушеная','Тушёнка'],['тушеная свинина','Тушёнка'],['говядина тушеная','Тушёнка'],['тушеная говядина','Тушёнка'],
  ['молоко 2,5%','Молоко'],['сливочное масло 82,5%','Сливочное масло'],
  ['лук','Репчатый лук'],['капуста','Белокочанная капуста'],['капуста белокочанная','Белокочанная капуста'],
  ['батон','Нарезной батон'],['молоко','Молоко'],['яйца','Куриные яйца С1'],['яйцо','Куриные яйца С1'],
@@ -43,7 +44,7 @@ function searchIngredient(name){
  const offers=[...byUnit.values()].sort((a,b)=>coverage(b)-coverage(a)||b.length-a.length)[0]||[];
  const unit=offers[0]?.unit;
  const sizes=shops.map(s=>offers.filter(p=>p.shop===s)).filter(g=>g.length).map(g=>Math.min(...g.map(p=>p.size)));
- const qty=!unit?null:unit==='piece'?1:[.1,.2,.5,1].find(step=>step>=Math.max(...sizes))||1;
+ const qty=!unit?null:(unit==='piece'||unit==='bag')?1:[.1,.2,.5,1].find(step=>step>=Math.max(...sizes))||1;
  const stats={};
  for(const shop of shops){
    const group=offers.filter(p=>p.shop===shop);
