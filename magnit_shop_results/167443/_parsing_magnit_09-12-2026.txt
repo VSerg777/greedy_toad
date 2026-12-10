@@ -1,0 +1,67 @@
+Started 2026-12-09 12:44:08
+Selected page: https://magnit.ru/categories?shopCode=167443&shopType=1
+Log: /Users/sergei/Documents/Codex/greedy_toads/magnit_shop_results/167443/_parsing_magnit_09-12-2026.txt
+Товары недели — pages shown: 2; starting page: 1
+https://magnit.ru/hidden-category/54737
+Товары недели — page 1/2 | Found items on page: 36 | Total items in category: 36 | Total items processed: 36
+Товары недели — page 2/2 | Found items on page: 3 | Total items in category: 39 | Total items processed: 39
+Finished Товары недели with 39 products.
+Затеваем праздник — pages shown: 22; starting page: 1
+https://magnit.ru/catalog/119568-zatevaem_prazdnik?shopCode=167443&shopType=1
+Затеваем праздник — page 1/22 | Found items on page: 33 | Total items in category: 33 | Total items processed: 72
+Затеваем праздник — page 2/22 | Found items on page: 28 | Total items in category: 61 | Total items processed: 100
+Затеваем праздник — page 3/22 | Found items on page: 29 | Total items in category: 90 | Total items processed: 129
+Затеваем праздник — page 4/22 | Found items on page: 31 | Total items in category: 121 | Total items processed: 160
+Затеваем праздник — page 5/22 | Found items on page: 30 | Total items in category: 151 | Total items processed: 190
+Затеваем праздник — page 6/22 | Found items on page: 31 | Total items in category: 182 | Total items processed: 221
+Затеваем праздник — page 7/22 | Found items on page: 30 | Total items in category: 212 | Total items processed: 251
+Затеваем праздник — page 8/22 | Found items on page: 29 | Total items in category: 241 | Total items processed: 280
+Затеваем праздник — page 9/22 | Found items on page: 30 | Total items in category: 271 | Total items processed: 310
+Затеваем праздник — page 10/22 | Found items on page: 31 | Total items in category: 302 | Total items processed: 341
+Затеваем праздник — page 11/22 | Found items on page: 31 | Total items in category: 333 | Total items processed: 372
+Затеваем праздник — page 12/22 | Found items on page: 31 | Total items in category: 364 | Total items processed: 403
+Затеваем праздник — page 13/22 | Found items on page: 33 | Total items in category: 397 | Total items processed: 436
+Затеваем праздник — page 14/22 | Found items on page: 30 | Total items in category: 427 | Total items processed: 466
+Затеваем праздник — page 15/22 | Found items on page: 31 | Total items in category: 458 | Total items processed: 497
+Затеваем праздник — page 16/22 | Found items on page: 31 | Total items in category: 489 | Total items processed: 528
+Затеваем праздник — page 17/22 | Found items on page: 33 | Total items in category: 522 | Total items processed: 561
+Затеваем праздник — page 18/22 | Found items on page: 31 | Total items in category: 553 | Total items processed: 592
+Затеваем праздник — page 19/22 | Found items on page: 32 | Total items in category: 585 | Total items processed: 624
+Затеваем праздник — page 20/22 | Found items on page: 33 | Total items in category: 618 | Total items processed: 657
+Затеваем праздник — page 21/22 | Found items on page: 33 | Total items in category: 651 | Total items processed: 690
+Затеваем праздник — page 22/22 | Found items on page: 16 | Total items in category: 667 | Total items processed: 706
+Finished Затеваем праздник with 667 products.
+Ставим на стол — pages shown: 15; starting page: 1
+https://magnit.ru/catalog/119570-stavim_na_stol?shopCode=167443&shopType=1
+Ставим на стол — page 1/15 | Found items on page: 33 | Total items in category: 33 | Total items processed: 739
+Ставим на стол — page 2/15 | Found items on page: 29 | Total items in category: 62 | Total items processed: 768
+Ставим на стол — page 3/15 | Found items on page: 29 | Total items in category: 91 | Total items processed: 797
+Ставим на стол — page 4/15 | Found items on page: 30 | Total items in category: 121 | Total items processed: 827
+Ставим на стол — page 5/15 | Found items on page: 30 | Total items in category: 151 | Total items processed: 857
+Ставим на стол — page 6/15 | Found items on page: 31 | Total items in category: 182 | Total items processed: 888
+Ставим на стол — page 7/15 | Found items on page: 30 | Total items in category: 212 | Total items processed: 918
+Ставим на стол — page 8/15 | Found items on page: 26 | Total items in category: 238 | Total items processed: 944
+Ставим на стол — page 9/15 | Found items on page: 32 | Total items in category: 270 | Total items processed: 976
+Ставим на стол — page 10/15 | Found items on page: 30 | Total items in category: 300 | Total items processed: 1006
+Stopped: NoSuchWindowException Message: no such window: target window already closed
+from unknown error: web view not found
+  (Session info: chrome=158.0.8127.108)
+Stacktrace:
+0   chromedriver                        0x0000000102931744 chromedriver + 3086148
+1   chromedriver                        0x0000000102c8af50 __crubit_thunk_78baa7245bd2714c__uRNvNtCsamDzngsToYq_u16web_upackage_urust6parser23parse_umagic_uand_uversion + 145532
+2   chromedriver                        0x0000000102c742c8 __crubit_thunk_78baa7245bd2714c__uRNvNtCsamDzngsToYq_u16web_upackage_urust6parser23parse_umagic_uand_uversion + 52212
+3   chromedriver                        0x0000000102ce1a0c __crubit_thunk_78baa7245bd2714c__uRNvNtCsamDzngsToYq_u16web_upackage_urust6parser23parse_umagic_uand_uversion + 500536
+4   chromedriver                        0x0000000102cf3764 __crubit_thunk_78baa7245bd2714c__uRNvNtCsamDzngsToYq_u16web_upackage_urust6parser23parse_umagic_uand_uversion + 573584
+5   chromedriver                        0x0000000102c7037c __crubit_thunk_78baa7245bd2714c__uRNvNtCsamDzngsToYq_u16web_upackage_urust6parser23parse_umagic_uand_uversion + 36008
+6   chromedriver                        0x0000000102cb9798 __crubit_thunk_78baa7245bd2714c__uRNvNtCsamDzngsToYq_u16web_upackage_urust6parser23parse_umagic_uand_uversion + 336068
+7   chromedriver                        0x00000001029008c8 chromedriver + 2885832
+8   chromedriver                        0x0000000102903b90 chromedriver + 2898832
+9   chromedriver                        0x00000001028ea0c4 chromedriver + 2793668
+10  chromedriver                        0x0000000102904458 chromedriver + 2901080
+11  chromedriver                        0x00000001028ddca8 chromedriver + 2743464
+12  chromedriver                        0x000000010291fe34 chromedriver + 3014196
+13  chromedriver                        0x000000010291ff94 chromedriver + 3014548
+14  chromedriver                        0x00000001029313f4 chromedriver + 3085300
+15  libsystem_pthread.dylib             0x0000000196801cfc _pthread_start + 132
+16  libsystem_pthread.dylib             0x00000001967fcce8 thread_start + 4
+
