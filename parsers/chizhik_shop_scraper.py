@@ -8,7 +8,7 @@ from patchright.async_api import async_playwright
 import datetime
 
 # ==========================================
-# 🏪 СПИСОК МАГАЗИНОВ
+# 🏪 STORE LIST
 # ==========================================
 SHOPS = {
     "Казань, Закиева ул., Здание 1": "https://chizhik.club/catalog/kazan-zakieva-1-42628--42628/",
@@ -98,7 +98,7 @@ SHOPS = {
 }
 
 # ==========================================
-# 📦 СПИСОК КАТЕГОРИЙ
+# 📦 CATEGORY LIST
 # ==========================================
 CATEGORIES = {
     "Products of this week": "https://chizhik.club/catalog/tovary-etoy-nedeli--264C43027/",
@@ -179,10 +179,10 @@ def is_valid_product_url(url: str) -> bool:
 
 
 # ==========================================
-# 🔗 URL ИЗ API — прямое поле ИЛИ slug
+# 🔗 URL FROM THE API — direct field OR slug
 # ==========================================
 def build_product_url(data):
-    # 1. Прямые URL-поля
+    # 1. Direct URL fields
     for key in ("url", "link", "product_url", "seo_url", "href", "path", "uri", "permalink"):
         val = data.get(key)
         if not val or not isinstance(val, str):
@@ -199,7 +199,7 @@ def build_product_url(data):
         if is_valid_product_url(abs_url):
             return abs_url
 
-    # 2. Slug-поля: собираем /product/{slug}--{plu}/
+    # 2. Slug fields: build /product/{slug}--{plu}/
     plu = data.get("plu")
     if plu is not None:
         for slug_key in ("slug", "seo_slug", "alias", "product_slug",
@@ -215,7 +215,7 @@ def build_product_url(data):
 
 
 # ==========================================
-# 🔞 ЗАКРЫТИЕ 18+
+# 🔞 DISMISS THE AGE CONFIRMATION DIALOG
 # ==========================================
 async def try_dismiss_age_gate(page):
     selectors = [
@@ -242,7 +242,7 @@ async def try_dismiss_age_gate(page):
 
 
 # ==========================================
-# 🔗 СБОР URL ИЗ DOM
+# 🔗 COLLECT URLs FROM THE DOM
 # ==========================================
 async def scrape_product_urls_from_dom(page):
     return await page.evaluate(r"""
@@ -291,7 +291,7 @@ async def scrape_product_urls_from_dom(page):
 
 
 # ==========================================
-# 🖱️ КЛИКАЕМ ВСЕ «ПОКАЗАТЬ ЕЩЁ», НЕ ТОЛЬКО ПЕРВУЮ
+# 🖱️ CLICK EVERY SHOW MORE BUTTON, INCLUDING THOSE AFTER THE FIRST
 # ==========================================
 LOAD_MORE_SELECTORS = [
     'button:has-text("Показать ещё")',
@@ -337,14 +337,14 @@ async def click_all_load_more(page):
 
 
 # ==========================================
-# 🌀 ПРОКРУТКА + СБОР + КЛИК ВСЕХ «ЕЩЁ»
+# 🌀 SCROLL, COLLECT URLs, AND CLICK EVERY SHOW MORE BUTTON
 # ==========================================
 async def load_and_scrape_products(page, global_url_map, max_rounds=60):
     prev_dom_count = -1
     stable_rounds = 0
 
     for _ in range(max_rounds):
-        # 1. Сбор URL с текущего DOM
+        # 1. Collect URLs from the current DOM
         try:
             dom_urls = await scrape_product_urls_from_dom(page)
         except Exception:
@@ -356,10 +356,10 @@ async def load_and_scrape_products(page, global_url_map, max_rounds=60):
                 global_url_map[plu] = url
                 new_this_round += 1
 
-        # 2. Возрастной гейт
+        # 2. Age confirmation dialog
         await try_dismiss_age_gate(page)
 
-        # 3. Кол-во карточек
+        # 3. Number of product cards
         try:
             dom_count = await page.locator('[data-qa^="product-card-"]').count()
         except Exception:
@@ -373,14 +373,14 @@ async def load_and_scrape_products(page, global_url_map, max_rounds=60):
             stable_rounds = 0
         prev_dom_count = dom_count
 
-        # 4. Скролл вниз
+        # 4. Scroll down
         try:
             await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
             await page.wait_for_timeout(1200)
         except Exception:
             pass
 
-        # 5. КЛИК ВСЕХ «Показать ещё» на странице
+        # 5. CLICK EVERY SHOW MORE BUTTON on the page
         clicked = await click_all_load_more(page)
         if clicked:
             try:
@@ -389,7 +389,7 @@ async def load_and_scrape_products(page, global_url_map, max_rounds=60):
             except Exception:
                 pass
 
-    # Финальный сбор
+    # Final URL collection
     try:
         for plu, url in (await scrape_product_urls_from_dom(page)).items():
             global_url_map.setdefault(plu, url)
@@ -398,7 +398,7 @@ async def load_and_scrape_products(page, global_url_map, max_rounds=60):
 
 
 # ==========================================
-# 🔍 FALLBACK: fetch /product/{plu}/ и ловим редирект
+# 🔍 FALLBACK: fetch /product/{plu}/ and capture the redirect
 # ==========================================
 async def resolve_missing_via_fetch(page, missing_plus, batch_size=30):
     if not missing_plus:
@@ -550,7 +550,7 @@ async def main():
 
         page.on("response", handle_response)
 
-        # === РУЧНОЙ ВЫБОР МАГАЗИНА ===
+        # === MANUAL STORE SELECTION ===
         log("\n🏪 Открываю сайт. У вас есть 20 секунд, чтобы выбрать магазин в браузере.")
         await page.goto("https://chizhik.club/", wait_until="domcontentloaded")
         for remaining in range(60, 0, -1):
@@ -559,7 +559,7 @@ async def main():
         log("✅ Время вышло. Продолжаю парсинг.")
         await try_dismiss_age_gate(page)
 
-        # === ПАРСИНГ КАТЕГОРИЙ ===
+        # === CATEGORY SCRAPING ===
         for cat_name, url in CATEGORIES.items():
             log(f"\n--- Обработка категории: {cat_name} ---")
             current_cat_name = cat_name
@@ -604,7 +604,7 @@ async def main():
                 log(f"❌ Ошибка при обработке {cat_name}: {e}")
 
         # ==========================================
-        # 🔍 FALLBACK: fetch для оставшихся без URL
+        # 🔍 FALLBACK: fetch products that still have no URL
         # ==========================================
         missing_plus = set()
         for products in all_categories_data.values():
@@ -624,7 +624,7 @@ async def main():
 
         await browser.close()
 
-    # Применяем глобальную карту
+    # Apply the global URL map
     log("\n🌍 Применяю глобальную карту URL...")
     globally_filled = 0
     for products in all_categories_data.values():
@@ -637,7 +637,7 @@ async def main():
                 p["product_url"] = None
     log(f"✨ Дозаполнено: {globally_filled}")
 
-    # Сохраняем индивидуальные файлы
+    # Save individual files
     log("\n💾 Сохранение индивидуальных файлов...")
     for cat_name, products in all_categories_data.items():
         safe_filename = re.sub(r"[^\w\-]+", "_", cat_name).strip("_")
@@ -648,7 +648,7 @@ async def main():
             writer.writeheader()
             writer.writerows(products)
 
-    # Очистка дубликатов
+    # Remove duplicates
     log("\n🧹 Очистка дубликатов...")
     VIRTUAL_CATS = {"Main catalog", "Products of previous week", "Products of this week"}
     real_category_plus = set()
@@ -674,7 +674,7 @@ async def main():
             cleaned_data[cat_name] = cleaned_products
     log(f"✨ Удалено из виртуальных: {removed_count}")
 
-    # Общие файлы
+    # Combined files
     all_products_flat = []
     for cat_name, products in cleaned_data.items():
         all_products_flat.extend(products)
@@ -686,7 +686,7 @@ async def main():
         writer.writeheader()
         writer.writerows(all_products_flat)
 
-    # Отдельный файл с «без ссылки»
+    # Separate file for products without a link
     without_list = [x for x in all_products_flat if not x.get("product_url")]
     with open(f"{output_dir}/_missing_urls.csv", "w", encoding="utf-8-sig", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
