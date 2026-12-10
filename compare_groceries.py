@@ -28,8 +28,8 @@ STAPLES = [
     Staple('Бородинский хлеб', 'Хлеб', 'kg', .5, r'^хлеб\b.*бородинск'),
     Staple('Пшеничный тостовый хлеб', 'Хлеб', 'kg', .5, r'^хлеб\b.*тостов', r'ржан|зерн|изюм|отруб'),
     Staple('Зерновой хлеб', 'Хлеб', 'kg', .5, r'^хлеб\b.*(?:зернов|мультизлак|\d+\s*злак)'),
-    Staple('Молоко 2,5%', 'Молочные продукты и яйца', 'L', 2, r'^молоко .*2[.,]5\s*%', r'безлакт|сгущ|детск|топлен'),
-    Staple('Сливочное масло 82,5%', 'Молочные продукты и яйца', 'kg', .18, r'^масло .*сливоч.*82[.,]5\s*%', r'шокол|спред|растительн'),
+    Staple('Молоко', 'Молочные продукты и яйца', 'L', 2, r'^молоко\b', r'сгущ|сухое|кокос|соев|миндаль|овсян|рисов|гречнев'),
+    Staple('Сливочное масло', 'Молочные продукты и яйца', 'kg', .18, r'^масло\b.*сливоч', r'спред|растительн'),
     Staple('Куриные яйца С1', 'Молочные продукты и яйца', 'egg', 10, r'^(?=.*\b[сc]\s*-?\s*1\b)(?:яйц[оа]\b.*\bкурин|курин\w*\s+яйц[оа]\b)'),
     Staple('Подсолнечное масло', 'Бакалея', 'L', 1, r'^масло .*подсолнеч', r'нерафинир|добав|экстракт|аромат|оливков'),
     Staple('Гречка', 'Бакалея', 'kg', .5, r'^(гречка\b|крупа гречневая)', r'хлопья|зелен|продел|с гриб|с овощ'),
@@ -38,8 +38,18 @@ STAPLES = [
     Staple('Сахар-песок', 'Бакалея', 'kg', .5, r'^сахар[- ].*песок', r'тростник|коричнев'),
     Staple('Курица (филе)', 'Мясо', 'kg', 1,
            r'^(?:(?:филе (?:цыпленка|куриное)|филе грудки\b.*курин)|мясо цыплят\b.*филе грудки)',
-           r'су[ -]вид|запеч|копчен|маринад|в собственном соку|в соусе|жарен|слайс|медальон'),
-    Staple('Говядина (фарш)', 'Мясо', 'kg', 1, r'^фарш\b.*\b(?:говяж|говядин)',
+           r'су[ -]вид|запеч|копчен|маринад|в собственном соку|в соусе|жарен|слайс|медальон|с грибами|с картофелем|под сыр|с гарниром'),
+    *[Staple(label, 'Мясо', 'kg', 1, pattern, r'индей|утк|копчен|гриль|маринад|в соусе|запеч|жарен|томлен|к пиву|паниров')
+      for label, pattern in [
+          ('Курица целая', r'^тушка\b.*(?:цыпл|курин)'),
+          ('Куриная грудка', r'^грудка\b.*(?:цыпл|курин|цб\b)'),
+          ('Куриная голень', r'^голен[ьи]\b.*(?:цыпл|курин|цб\b)'),
+          ('Куриное бедро', r'^бедр[оа]\b.*(?:цыпл|курин|цб\b)'),
+          ('Куриные крылья', r'^крыл(?:о|ья|ышки)\b.*(?:цыпл|курин|первая свежесть)'),
+      ]],
+    Staple('Куриный фарш', 'Мясо', 'kg', 1, r'^фарш\b.*(?:курин|цыпл|из филе грудки)', r'индей|свин|говяж|котлетн|заморож'),
+    Staple('Свиной фарш', 'Мясо', 'kg', 1, r'^фарш\b.*свин', r'говя|индей|курин|со специ|заморож'),
+    Staple('Говяжий фарш', 'Мясо', 'kg', 1, r'^фарш\b.*\b(?:говяж|говядин)',
            r'свин|курин|индей|баран|заморож|растительн'),
     Staple('Свинина (охлаждённые отрубы)', 'Мясо', 'kg', 1,
            r'^(?:лопатка|окорок|карбонад|шейка|вырезка)\b.*\bсвин.*охлажден',
@@ -53,11 +63,115 @@ STAPLES = [
     Staple('Помидоры черри', 'Овощи', 'kg', .5, r'^(?:томаты?|помидоры?)\b.*\b(?:черри|cherry)\b'),
     Staple('Помидоры', 'Овощи', 'kg', .5, r'^(?:томаты?|помидоры?)\b', r'\b(?:черри|cherry)\b'),
 ]
+BORSCH = ['Картофель', 'Белокочанная капуста', 'Репчатый лук', 'Морковь', 'Чеснок']
+OKROSHKA = ['Варёная колбаса', 'Картофель', 'Куриные яйца С1', 'Огурцы', 'Редис', 'Зелёный лук', 'Укроп']
 BASKETS = {
-    'Default': [staple.name for staple in STAPLES],
-    'Борщевой набор': ['Картофель', 'Белокочанная капуста', 'Репчатый лук', 'Морковь', 'Чеснок'],
+    'Default': [staple.name for staple in STAPLES if staple.name not in ('Куриная грудка', 'Свинина (охлаждённые отрубы)', 'Свиной фарш', 'Куриные крылья')],
+    'Борщ по Минсельхозовски': BORSCH,
+    'Полу-Борщ (с курицей)': BORSCH + ['Соль', 'Сметана', 'Помидоры', 'Курица (филе)'],
+    'Борщ (с говядиной)': BORSCH + ['Помидоры', 'Соль', 'Сметана', 'Говядина'],
+    'Котлетка с пюрешкой': ['Картофель', 'Сливочное масло', 'Говяжий фарш', 'Репчатый лук',
+                            'Нарезной батон', 'Молоко', 'Куриные яйца С1', 'Соль', 'Чёрный перец', 'Подсолнечное масло'],
+    'Гречка по купечески': ['Гречка', 'Свинина (охлаждённые отрубы)', 'Репчатый лук', 'Морковь',
+                            'Чеснок', 'Подсолнечное масло', 'Смесь перцев', 'Сливочное масло'],
+    'Макарошки (стоят везде одинаково (С)) с фаршиком': ['Макароны', 'Говяжий фарш', 'Репчатый лук', 'Соль', 'Чёрный перец'],
+    'Окрошка (на квасе 👍)': OKROSHKA + ['Квас'],
+    'Окрошка (на кефире 👎)': OKROSHKA + ['Кефир', 'Газированная вода'],
+    'Шакшука': ['Репчатый лук', 'Сладкий перец', 'Перец чили', 'Чеснок', 'Помидоры', 'Куриные яйца С1'],
+    'Жульен с курицей и грибами': ['Курица (филе)', 'Сливки', 'Шампиньоны', 'Сыр', 'Репчатый лук', 'Соль', 'Чёрный перец'],
 }
-GARLIC = Staple('Чеснок', 'Овощи', 'kg', 1, r'^чеснок\b', r'сушен|терты|измельчен|копчен|молот')
+# Each recipe ingredient has a common comparison quantity across shops.
+RECIPE_ITEMS = [
+    Staple('Чеснок', 'Овощи', 'kg', 1, r'^чеснок\b', r'сушен|терты|измельчен|копчен|молот'),
+    Staple('Говядина', 'Мясо', 'kg', 1, r'^(?:(?:стейк|мякоть|гуляш|азу|вырезка|лопатка)\b.*(?:говяж|говядин)|говядина\b.*охлажден)', r'индей|свин|курин|копчен|томлен|тушен|маринад|запеч|перечн|соус|соев'),
+    Staple('Соль', 'Соль и специи', 'kg', 1, r'^соль\b', r'посуд|ванн|скраб|дезод|никотин|приправа|со специя|epsom|с пряност|с чесноком'),
+    Staple('Сметана', 'Молочные продукты', 'kg', .2, r'^сметана\b'),
+    Staple('Тунец консервированный', 'Консервы', 'kg', .2, r'^тунец\b', r'заморож|стейк|сушен|копчен|охлажден|в желе|с дымком|с овощами|с кускусом|с рисом|в .*соусе|^тунец филе$'),
+    Staple('Каперсы', 'Консервы', 'kg', .1, r'^(?:каперсы|плоды каперсов)\b'),
+    Staple('Анчоусы', 'Рыба и морепродукты', 'kg', .1, r'^анчоус', r'сушен|из филе кильки'),
+    Staple('Оливковое масло', 'Бакалея', 'L', .5, r'^масло\b.*оливков', r'смесь|подсолнеч|космет'),
+    Staple('Лимон', 'Фрукты', 'kg', .2, r'^лимоны?\b', r'сахар|протерт|имбир|сушен'),
+    Staple('Чёрный перец', 'Соль и специи', 'kg', .1, r'^(?:перец|приправа)\b.*черн.*(?:молот|горош)|^перец\b.*(?:молот|горош).*черн'),
+    Staple('Смесь перцев', 'Соль и специи', 'kg', .1, r'^(?:смесь перцев|приправа\b.*смесь перцев)'),
+    Staple('Макароны', 'Бакалея', 'kg', .5, r'^(?:макароны|изделия макаронные|спагетти)\b', r'готов|соус|быстрого|с сыром'),
+    Staple('Варёная колбаса', 'Колбасные изделия', 'kg', .5, r'^колбаса\b.*варен', r'копчен|жарен'),
+    Staple('Редис', 'Овощи, грибы и зелень', 'kg', .5, r'^редис(?:ка)?\b', r'дайкон|семена'),
+    Staple('Зелёный лук', 'Овощи, грибы и зелень', 'kg', .1, r'^(?:лук\b.*зелен|зеленый лук)', r'заморож|сушен'),
+    Staple('Укроп', 'Овощи, грибы и зелень', 'kg', .1, r'^укроп\b', r'заморож|сушен|семена'),
+    Staple('Квас', 'Напитки', 'L', 1, r'^квас\b', r'сусло|сухой|концентрат'),
+    Staple('Кефир', 'Молочные продукты', 'L', 1, r'^кефир\b'),
+    Staple('Газированная вода', 'Напитки', 'L', 1, r'^вода\b.*газ', r'негаз|со вкусом|аромат|лимон|сок'),
+    Staple('Сладкий перец', 'Овощи, грибы и зелень', 'kg', .5, r'^перец\b.*(?:сладк|болгарск|ласточка|рамиро)', r'молот|сушен|маринов'),
+    Staple('Перец чили', 'Овощи, грибы и зелень', 'kg', .1, r'^перец\b.*(?:чили|острый)', r'молот|сушен|маринов|консерв|солен|заморож'),
+    Staple('Сливки', 'Молочные продукты', 'L', .2, r'^сливки\b', r'сухие|взбит|растительн|кокос|сгущ'),
+    Staple('Шампиньоны', 'Овощи, грибы и зелень', 'kg', .5, r'^(?:грибы )?шампиньоны\b', r'консерв|маринов|заморож|стерилиз|в рассоле|в банке'),
+    Staple('Сыр', 'Молочные продукты', 'kg', .2, r'^сыр\b.*(?:российск|голландск|гауда|тильзитер|пошехонск|эдам)', r'плавлен|соус|копчен'),
+]
+SPECIAL_TYPES = [
+    ('Кокосовые сливки', r'^сливки\b.*кокос'),
+    ('Сгущённые сливки', r'^сливки\b.*сгущ'),
+    ('Маринованные огурцы', r'^огурцы\b.*(?:маринов|корнишоны медовые)'),
+    ('Солёные огурцы', r'^огурцы\b.*солен'),
+    ('Протёртые томаты', r'^(?:томаты|мякоть томатов)\b.*(?:протерт|пассата)'),
+    ('Консервированные шампиньоны', r'^(?:грибы\b.*)?шампиньоны\b.*(?:консерв|маринов|стерилиз|тещины грибочки|lorado)'),
+]
+SPECIAL_ITEMS = [
+    Staple(name + suffix, 'Консервы', unit, .5, pattern)
+    for name, pattern in SPECIAL_TYPES
+    for unit, suffix in [('kg', ' (по весу)'), ('L', ' (по объёму)')]
+]
+# Additional categories remain available to custom baskets and themed selections.
+EXTRA_ITEMS = [
+    Staple('Чёрный чай', 'Чай и кофе', 'kg', .1, r'^чай\b.*черн', r'холодн|напиток|готовый'),
+    Staple('Зелёный чай', 'Чай и кофе', 'kg', .1, r'^чай\b.*зелен', r'холодн|напиток|готовый'),
+    Staple('Травяной и фруктовый чай', 'Чай и кофе', 'kg', .1, r'^(?:чай\b.*(?:травян|фруктов|каркаде|иван)|иван-чай\b)', r'холодн|напиток|готовый|черн|зелен'),
+    Staple('Кофе растворимый', 'Чай и кофе', 'kg', .1, r'^кофе\b.*(?:растворим|сублимир)', r'3\s*в\s*1|капучино|латте|напиток|2\s*в\s*1'),
+    Staple('Кофе молотый', 'Чай и кофе', 'kg', .1, r'^кофе\b.*молот', r'растворим|капсул|дрип'),
+    Staple('Кофе в зёрнах', 'Чай и кофе', 'kg', .1, r'^кофе\b.*зерн', r'растворим'),
+    Staple('Какао-порошок', 'Чай и кофе', 'kg', .1, r'^какао[- ]порошок\b'),
+    Staple('Какао-напиток сухой', 'Чай и кофе', 'kg', .1, r'^какао\b.*(?:напиток|быстрорастворим)', r'порошок'),
+    Staple('Шоколад молочный', 'Сладости', 'kg', .1, r'^шоколад\b.*молоч', r'горьк|темн|белый'),
+    Staple('Шоколад тёмный и горький', 'Сладости', 'kg', .1, r'^шоколад\b.*(?:темн|горьк)'),
+    Staple('Шоколад белый', 'Сладости', 'kg', .1, r'^шоколад\b.*белый', r'молоч|горьк|темн'),
+    Staple('Шоколадные конфеты', 'Сладости', 'kg', .1, r'^конфеты\b.*(?:шоколад|глазир|трюфел|пралине)', r'карамель'),
+    Staple('Карамель и леденцы', 'Сладости', 'kg', .1, r'^(?:карамель|леденцы)\b'),
+    Staple('Печенье', 'Сладости', 'kg', .1, r'^печенье\b'),
+    Staple('Вафли', 'Сладости', 'kg', .1, r'^вафли\b', r'заморож'),
+    Staple('Пряники', 'Сладости', 'kg', .1, r'^пряники\b'),
+    Staple('Зефир', 'Сладости', 'kg', .1, r'^зефир\b'),
+    Staple('Мармелад', 'Сладости', 'kg', .1, r'^мармелад\b'),
+    Staple('Халва', 'Сладости', 'kg', .1, r'^халва\b'),
+    Staple('Мёд', 'Сладости', 'kg', .1, r'^мед\b', r'с орех|с грецк|сбитень|прополис|крем|с добав'),
+    Staple('Джем и варенье', 'Сладости', 'kg', .1, r'^(?:джем|варенье|конфитюр)\b'),
+    Staple('Творог', 'Молочные продукты', 'kg', .2, r'^творог\b', r'зерно|с наполн|с изюм|с кураг|с груш|с клубн|с вишн|с шокол'),
+    Staple('Йогурт густой', 'Молочные продукты', 'kg', .2, r'^йогурт\b', r'питьев'),
+    Staple('Сок яблочный', 'Напитки', 'L', 1, r'^сок\b.*яблок', r'мульти|морков|вишн|груш|персик|виноград|тыкв|сельдер'),
+    Staple('Сок апельсиновый', 'Напитки', 'L', 1, r'^сок\b.*апельсин', r'мульти|яблок|манго|грейпфрут'),
+    Staple('Овсяные хлопья', 'Бакалея', 'kg', .5, r'^(?:хлопья\b.*овсян|овсяные хлопья|геркулес\b)', r'смесь|с фрукт|с ягод'),
+    Staple('Манная крупа', 'Бакалея', 'kg', .5, r'^(?:крупа манная|манная крупа|манка)\b'),
+    Staple('Пшённая крупа', 'Бакалея', 'kg', .5, r'^(?:пшено|крупа пшенная)\b'),
+    Staple('Яблоки', 'Фрукты', 'kg', 1, r'^яблоки\b', r'сушен|чипсы|пюре'),
+    Staple('Бананы', 'Фрукты', 'kg', 1, r'^бананы\b', r'сушен|чипсы'),
+    Staple('Апельсины', 'Фрукты', 'kg', 1, r'^апельсины\b', r'сушен|чипсы'),
+    Staple('Мандарины', 'Фрукты', 'kg', 1, r'^мандарины\b', r'сушен|чипсы'),
+    Staple('Груши', 'Фрукты', 'kg', 1, r'^груши\b', r'сушен|чипсы'),
+]
+BASKETS.update({
+    'Чай и кофе': [item.name for item in EXTRA_ITEMS[:8]],
+    'Сладости': [item.name for item in EXTRA_ITEMS[8:21]],
+    'Фрукты и соки': ['Яблоки', 'Бананы', 'Апельсины', 'Мандарины', 'Груши', 'Сок яблочный', 'Сок апельсиновый'],
+})
+CANNED_ITEMS = [
+    Staple('Кукуруза консервированная', 'Консервы', 'kg', .5, r'^кукуруза\b', r'почат|заморож|палоч|мука|крупа|попкорн'),
+    Staple('Горошек консервированный', 'Консервы', 'kg', .5, r'^(?:горошек|горошек зеленый)\b', r'заморож|сушен'),
+    Staple('Фасоль консервированная', 'Консервы', 'kg', .5, r'^фасоль\b.*(?:консерв|в .*соусе|в собственном соку|в томат|в рассоле)', r'стручков|заморож'),
+    Staple('Говядина тушёная', 'Консервы', 'kg', .5, r'^говядина\b.*тушен'),
+    Staple('Свинина тушёная', 'Консервы', 'kg', .5, r'^свинина\b.*тушен'),
+    Staple('Сардины консервированные', 'Консервы', 'kg', .2, r'^сардин[аы]\b', r'заморож|сушен|копчен|пресерв'),
+    Staple('Сайра консервированная', 'Консервы', 'kg', .2, r'^сайра\b', r'заморож|сушен|копчен|пресерв'),
+    Staple('Шпроты', 'Консервы', 'kg', .2, r'^шпроты\b', r'паштет'),
+    Staple('Печень трески', 'Консервы', 'kg', .1, r'^печень трески\b', r'паштет'),
+]
 SHOPS = {
     'Chizhik': ('plu', 'price', 'weight', 'parent_category', 'in_stock', 'True'),
     'Magnit': ('product_url', 'price_rub', 'weight_or_volume', 'category', 'stock_status', 'in_stock'),
@@ -97,15 +211,72 @@ def amount(match):
     return unit, float(number.replace(',', '.')) * factor
 
 
+def dairy_density(name):
+    """Estimate density at 15.5 C with an assumed nonfat serum composition."""
+    if not re.match(r'^(?:молоко|кефир|сметана|сливки)\b', name):
+        return None
+    if re.search(r'кокос|растительн|сгущ|сухие|взбит|сахар|с добав', name):
+        return None
+    fat = re.search(r'(?<![\d.,-])(\d+(?:[.,]\d+)?)\s*%', name)
+    if fat:
+        if re.search(r'\d\s*[-–]\s*\d', name[:fat.end()]):
+            return None
+        fraction = float(fat[1].replace(',', '.'))
+    elif 'обезжиренн' in name:
+        fraction = 0.0
+    else:
+        return None
+    if not 0 <= fraction <= 40:
+        return None
+    solids = .09 * (100 - fraction)
+    density = 100 / (fraction / .93 + solids / 1.608 + 100 - fraction - solids)
+    return density, fraction
+
+
 def pack_size(name, field, unit, quoted=False):
+    size, basis = exact_pack_size(name, field, unit, quoted)
+    if size or unit not in ('kg', 'L'):
+        return size, basis
+    model = dairy_density(name)
+    if model is None:
+        return size, basis
+    density, fat = model
+    source = re.search(MEASURE, field.lower())
+    title = re.search(r'(\d+)\s*(?:пак\w*\.?\s*)?[*хx×]\s*' + MEASURE, name)
+    multiplier = int(title[1]) if title else 1
+    title = title or re.search(MEASURE, name)
+    if quoted:
+        title = None
+    measures = []
+    for match, count in [(source, 1), (title, multiplier)]:
+        if match and amount(match)[0] in ('kg', 'L'):
+            kind, value = amount(match)
+            converted = value * count
+            if kind != unit:
+                converted = converted * density if unit == 'kg' else converted / density
+            measures.append(converted)
+    if not measures or (len(measures) == 2 and not math.isclose(*measures, rel_tol=.10)):
+        return size, basis
+    value = measures[0]
+    note = (f'* Оценка по формуле плотности при 15,5 °C: жирность {fat:g}%, '
+            f'ρ ≈ {density:.5f} кг/л; СОМО = 0,09 × (100 − Ж); '
+            'ρ = 100 / (Ж / 0,93 + СОМО / 1,608 + 100 − Ж − СОМО). '
+            'Масса = объём × ρ; объём = масса / ρ. '
+            f'Приведённая фасовка ≈ {value:.6f} {unit}. '
+            'Доля сухих веществ обезжиренной части принята равной 9%; '
+            'для кисломолочных продуктов это приближение. Если название и поле фасовки расходятся после пересчёта более чем на 10%, товар исключается.')
+    return value, note
+
+
+def exact_pack_size(name, field, unit, quoted=False):
     """Treat explicit multipacks and egg counts separately from shipping weight."""
     if quoted:
         kind, size = amount(re.fullmatch(MEASURE, field.lower()))
-        return (size, 'по указанной мере цены') if kind == unit else (0, 'несовместимые единицы')
+        return (size, 'по указанной мере цены') if kind == unit else (0, 'Несовместимые единицы')
     multi = re.search(r'(\d+)\s*(?:пак\w*\.?\s*)?[*хx×]\s*' + MEASURE, name)
     if multi:
         kind, size = amount(multi)
-        return (size * int(multi[1]), 'суммарная фасовка из названия') if kind == unit else (0, 'несовместимые единицы')
+        return (size * int(multi[1]), 'суммарная фасовка из названия') if kind == unit else (0, 'Несовместимые единицы')
     title = re.search(MEASURE, name)
     if title and title[2] == 'шт' and unit != 'egg':
         title = next((m for m in re.finditer(MEASURE, name) if amount(m)[0] == unit), title)
@@ -124,17 +295,30 @@ def pack_size(name, field, unit, quoted=False):
         u, a = amount(title)
         v, b = amount(listed)
         if u != v or not math.isclose(a, b):
-            return 0, 'расхождение в фасовке'
+            return 0, 'Расхождение в фасовке'
     for match, source in [(listed, 'из поля фасовки'), (title, 'из названия')]:
         if match and amount(match)[0] == unit:
             return amount(match)[1], source
-    return 0, 'неизвестная или несовместимая фасовка'
+    return 0, 'Неизвестная или несовместимая фасовка'
 
 
-def classify(name, category):
-    for staple in (*STAPLES, GARLIC):
+def classify(name, category, field=''):
+    for index, (_, pattern) in enumerate(SPECIAL_TYPES):
+        if re.search(pattern, name):
+            candidates = SPECIAL_ITEMS[index * 2:index * 2 + 2]
+            return next((item for item in candidates if pack_size(name, field, item.unit)[0]), candidates[0])
+    for staple in (*STAPLES, *RECIPE_ITEMS, *EXTRA_ITEMS, *CANNED_ITEMS):
         if not re.search(staple.pattern, name) or (staple.exclude and re.search(staple.exclude, name)):
             continue
+        if staple.group == 'Мясо' and 'Ready frozen food' in category:
+            continue
+        if staple.name == 'Шампиньоны' and re.search(r'консерв|canned', category, re.I):
+            continue
+        if staple.group == 'Фрукты' and staple in EXTRA_ITEMS:
+            if not re.search(r'Vegetables and fruits|Фрукты и ягоды|Овощи, фрукты, орехи', category):
+                continue
+            if re.search(r'консерв|canned', category, re.I) or re.search(PREPARED + r'|сироп|сахар', name):
+                continue
         if staple.group == 'Овощи':
             if name.strip() != 'чеснок' and not ('Vegetables and fruits' in category or 'Овощи, грибы, зелень' in category or 'Овощи, фрукты, орехи' in category):
                 continue
@@ -247,41 +431,44 @@ def catalog_offer(title, field, price, row, url, quoted=False):
     """Match the remaining title words after removing sale quantity and packaging."""
     name = title.lower().replace('ё', 'е')
     count = re.search(r'(\d+)\s*шт\b', name)
-    measured = re.search(MEASURE, field.lower()) if quoted else (re.search(MEASURE, name) or re.search(MEASURE, field.lower()))
-    if not measured:
+    measures = list(re.finditer(MEASURE, field.lower() if quoted else name + ' ' + field.lower()))
+    if not measures:
         return None
-    if (quoted or not count) and amount(measured)[0] == 'egg':
-        size, unit, step = amount(measured)[1], 'piece', 1
-        if not size:
-            return None
-    elif count and not quoted:
-        size, unit, step = int(count[1]), 'piece', 1
-        if not size:
-            return None
+    measured = next((m for m in measures if amount(m)[0] != 'egg'), measures[0])
+    unit, size = amount(measured)
+    if unit == 'egg':
+        unit, step = 'piece', 1
+        if count and not quoted:
+            size = int(count[1])
     else:
-        unit = amount(measured)[0]
-        if unit not in ('kg', 'L'):
-            return None
-        size, _ = pack_size(name, field, unit, quoted)
-        step = size_step(size) if size else None
-        if step is None:
-            return None
+        if dairy_density(name):
+            unit = 'kg' if name.startswith('сметана') else 'L'
+        size, basis = pack_size(name, field, unit, quoted)
+        step = size_step(size)
+    if not size:
+        return None
     key = catalog_name_key(name)
     key = REVIEWED_NAMES.get(key, key)
     if not key:
         return None
     return (key, unit, step), dict(title=title, listed=field, price=price, size=size, row=row, url=url,
-                                  cost=price / size * step)
+                                  basis=basis if unit != 'piece' else '', estimated=unit != 'piece' and basis.startswith('*'), cost=price / size * step)
 
 
 def catalog_overlap(left, right):
+    def by_name(catalog):
+        groups = defaultdict(list)
+        for (name, unit, _), offers in catalog.items():
+            groups[name, unit].extend(offers)
+        return groups
+
+    left, right = by_name(left), by_name(right)
     points = []
-    for key in sorted(left.keys() & right.keys()):
-        name, unit, step = key
-        groups = [left[key], right[key]]
-        if unit != 'piece':
-            groups = prefer_comparable_sizes(groups, step)
-        points.append(dict(name=name, unit=unit, step=step, offers=groups))
+    for name, unit in sorted(left.keys() & right.keys()):
+        groups = [left[name, unit], right[name, unit]]
+        step = 1 if unit == 'piece' else size_step(max(min(p['size'] for p in group) for group in groups))
+        offers = [[dict(p, cost=p['price'] / p['size'] * step) for p in group] for group in groups]
+        points.append(dict(name=name, unit=unit, step=step, offers=offers))
     return points
 
 
@@ -290,6 +477,7 @@ def read_shop(folder, shop):
     identity, price, weight, category, stock, available = SHOPS[shop]
     seen, products, audit = set(), [], Counter()
     catalog = defaultdict(list)
+    evidence = defaultdict(list)
     with path.open(encoding='utf-8-sig', newline='') as stream:
         reader = csv.DictReader(stream)
         if missing := set((identity, price, weight, category, stock, 'name')) - set(reader.fieldnames or []):
@@ -299,15 +487,21 @@ def read_shop(folder, shop):
         def product_key(row):
             return row[identity] or (row['name'], row[weight], row[price])
         for row in rows:
-            if row[stock] == available:
-                categories[product_key(row)].add(row[category])
+            categories[product_key(row)].add(row[category])
         for row_number, row in enumerate(rows, 2):
+            raw = dict(title=row['name'], listed_size=row[weight], raw_price=row[price],
+                       url=row.get('product_url') or row.get('url') or '', row=row_number)
             audit['Строк в каталоге'] += 1
             if row[stock] != available:
+                staple = classify(row['name'].lower().replace('ё', 'е'),
+                                  ' | '.join(sorted(categories[product_key(row)])), row[weight])
+                raw['line'] = staple.name if staple else None
+                evidence['Нет в наличии'].append(raw)
                 audit['Нет в наличии'] += 1
                 continue
             key = product_key(row)
             if key in seen:
+                evidence['Повторные записи товара'].append(raw)
                 audit['Повторные записи товара'] += 1
                 continue
             seen.add(key)
@@ -319,18 +513,20 @@ def read_shop(folder, shop):
                 if offer:
                     match_key, listing = offer
                     catalog[match_key].append(listing)
-            staple = classify(name, ' | '.join(sorted(categories[key])))
+            staple = classify(name, ' | '.join(sorted(categories[key])), listed_size)
             if not staple:
                 audit['Вне состава корзины'] += 1
                 continue
             size, basis = pack_size(name, listed_size, staple.unit, quoted)
             if not size or not math.isfinite(rub) or rub <= 0:
+                if basis in ('Неизвестная или несовместимая фасовка', 'Несовместимые единицы', 'Расхождение в фасовке'):
+                    evidence[basis].append(raw)
                 audit[basis if not size else 'некорректная цена'] += 1
                 continue
             products.append(dict(shop=shop, line=staple.name, title=row['name'], row=row_number,
-                                 url=url, listed_size=listed_size, price=rub, size=size, rate=rub / size, basis=basis, unit=staple.unit))
+                                 url=url, listed_size=listed_size, raw_price=row[price], raw_size=row[weight], price=rub, size=size, rate=rub / size, basis=basis, estimated=basis.startswith('*'), unit=staple.unit))
             audit['Включено товаров'] += 1
-    return products, audit, catalog
+    return products, audit, catalog, evidence
 
 
 SIZE_STEPS = (.1, .2, .5, 1.0)  # kg or L
@@ -340,55 +536,42 @@ def size_step(size):
     return next((step for step in SIZE_STEPS if size <= step or math.isclose(size, step)), SIZE_STEPS[-1])
 
 
-def prefer_comparable_sizes(groups, step):
-    """Use a larger pack only where a shop lacks an in-band pack."""
-    exact = [[p for p in group if math.isclose(p['size'], step)] for group in groups]
-    if all(exact):
-        return exact
-    return [[p for p in group if p['size'] <= step or math.isclose(p['size'], step)] or group
-            for group in groups]
-
-
-def comparable_packs(staple, offers, active):
-    if staple.unit == 'egg' or not active:
+def comparable_packs(staple, offers):
+    """Normalize every eligible pack to one comparison quantity."""
+    if staple.unit == 'egg':
         return None, offers
-    if staple.group in ('Овощи', 'Мясо'):
+    if staple in (*RECIPE_ITEMS, *SPECIAL_ITEMS, *EXTRA_ITEMS, *CANNED_ITEMS):
+        return staple.target_quantity, offers
+    if staple.group in ('Овощи', 'Фрукты', 'Мясо'):
         return 1.0, offers
-    bands = {shop: {size_step(p['size']) for p in offers if p['shop'] == shop} for shop in active}
-    shared = set.intersection(*bands.values()) - {None}
-    if not shared:
-        return None, []
-    step = min(shared, key=lambda x: (abs(x - staple.target_quantity), x))
-    in_band = [p for p in offers if size_step(p['size']) == step]
-    groups = [[p for p in in_band if p['shop'] == shop] for shop in active]
-    return step, [p for group in prefer_comparable_sizes(groups, step) for p in group]
+    return size_step(staple.target_quantity), offers
 
 
 def analyze(folder):
-    products, audits, catalogs = [], {}, {}
+    products, audits, catalogs, audit_details = [], {}, {}, {}
     for shop in SHOPS:
-        rows, audits[shop], catalogs[shop] = read_shop(folder, shop)
+        rows, audits[shop], catalogs[shop], audit_details[shop] = read_shop(folder, shop)
         products.extend(rows)
     active = [shop for shop in SHOPS if audits[shop]['Строк в каталоге']]
     lines, matched = [], []
-    for staple in (*STAPLES, GARLIC):
+    for staple in (*STAPLES, *RECIPE_ITEMS, *SPECIAL_ITEMS, *EXTRA_ITEMS, *CANNED_ITEMS):
         offers = [p for p in products if p['line'] == staple.name]
-        step, eligible = comparable_packs(staple, offers, active)
+        step, eligible = comparable_packs(staple, offers)
         matched.extend(eligible)
-        for shop in SHOPS:
-            skipped = sum(p['shop'] == shop for p in offers) - sum(p['shop'] == shop for p in eligible)
-            if skipped:
-                audits[shop]['Вне выбранного диапазона фасовок'] += skipped
-                audits[shop]['Включено товаров'] -= skipped
         stats = {}
         for shop in SHOPS:
             rates = [p['rate'] for p in eligible if p['shop'] == shop]
             if rates:
                 stats[shop] = dict(n=len(rates), median=median(rates), low=min(rates), average=mean(rates), high=max(rates))
-        lines.append(dict(name=staple.name, group=staple.group, unit=staple.unit, qty=staple.target_quantity if staple.unit == 'egg' else step, step=step, stats=stats))
+        unavailable = [shop for shop in SHOPS if shop not in stats and any(
+            row.get('line') == staple.name for row in audit_details[shop].get('Нет в наличии', []))]
+        lines.append(dict(unavailable=unavailable, name=staple.name, group=staple.group, unit=staple.unit, qty=staple.target_quantity if staple.unit == 'egg' else step, step=step, stats=stats))
     pairs = [dict(shops=[a, b], points=catalog_overlap(catalogs[a], catalogs[b]))
              for a, b in combinations(SHOPS, 2)]
-    return dict(baskets=BASKETS, lines=lines, products=matched, audits=audits, active=active, files=FILES, pairs=pairs)
+    search_index = {shop: [[p['title'], unit, p['size'], p['listed'], p['price'], p['url'], p['row'], p.get('estimated', False), p.get('basis', '')]
+                           for (_, unit, _), group in catalog.items() for p in group]
+                    for shop, catalog in catalogs.items()}
+    return dict(search_index=search_index, audit_details=audit_details, baskets=BASKETS, lines=lines, products=matched, audits=audits, active=active, files=FILES, pairs=pairs)
 
 
 HTML = '''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -412,7 +595,7 @@ HTML = '''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewp
 .math{padding:14px 18px;border-left:3px solid var(--green);background:#e9efe7;margin:15px 0}.line-cost{font-weight:700;font-variant-numeric:tabular-nums}
 @media(max-width:620px){.scenario-grid{grid-template-columns:1fr}.delta-row,.delta-head{gap:5px;grid-template-columns:minmax(80px,1fr) minmax(82px,1.2fr) 83px}.delta-row{font-size:.79rem}.delta-head{font-size:.69rem}}
 thead button{background:transparent;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:inherit;cursor:pointer;padding:5px 0}
-thead button::after{content:" ↕";color:#607569}th[aria-sort="ascending"] button::after{content:" ↑";color:var(--green)}th[aria-sort="descending"] button::after{content:" ↓";color:var(--green)}
+thead .sort-tail::after{content:" ↕";color:#607569}th[aria-sort="ascending"] .sort-tail::after{content:" ↑";color:var(--green)}th[aria-sort="descending"] .sort-tail::after{content:" ↓";color:var(--green)}
 thead button:hover{text-decoration:underline}thead button:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 .cloud-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(205px,.8fr);gap:24px;align-items:start}.cloud-grid svg{width:100%;height:auto}.cloud-detail{padding:16px;background:#f1f4ed;border-radius:10px}.cloud-detail select{display:block;width:100%;margin:8px 0 16px}.cloud-detail article{margin:12px 0}.cloud-detail small{margin-top:5px}.cloud-grid circle{cursor:pointer;stroke:white;stroke-width:1.6}.cloud-grid circle:focus,.cloud-grid circle.selected{stroke:#172e29;stroke-width:3}.cloud-grid+details{margin-top:16px}@media(max-width:700px){.cloud-grid{grid-template-columns:1fr}}
 .product-link,.product-link:visited{color:#1454ad;text-decoration:underline;text-underline-offset:2px}
@@ -445,15 +628,41 @@ thead button:hover{text-decoration:underline}thead button:focus-visible{outline:
 .basket-controls>div{display:grid;gap:4px}
 #back-to-top{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:10;width:46px;height:46px;border:1.5px solid var(--green);border-radius:50%;background:rgba(255,254,250,.72);backdrop-filter:blur(4px);color:var(--green);font:1.6rem/1 system-ui;cursor:pointer}
 #back-to-top:focus-visible{outline:3px solid var(--green);outline-offset:3px}
-</style><main id="page-top" tabindex="-1"><header><div class="brand"><img src="__LOGO__" alt="" width="144" height="144"><h1>Greedy Toad</h1></div><nav><a href="#overlap">Совпадения</a><a href="#prices">Цены</a><a href="#products">Товары</a><a href="#method">Методика</a></nav></header>
-<div class="hero"><span class="eyebrow"><span data-shop="Chizhik">Чижик</span> &nbsp;/&nbsp; <span data-shop="Magnit">Магнит</span> &nbsp;/&nbsp; <span data-shop="5Ka">Пятёрочка</span></span><h2 id="headline"></h2><p id="verdict"></p><div class="totals" id="totals"></div><div id="availability"></div></div>
-<div class="toolbar basket-controls"><div><label for="basket">Продуктовая корзина</label><select id="basket"></select></div><div><label for="metric">Какую цену сравнивать</label><select id="metric"></select></div></div>
-<section class="panel"><h2>Сколько стоит одна корзина</h2><p>Во всех магазинах сравниваем одинаковое количество продуктов. Для каждого продукта берём цену за единицу. Минимум и максимум — самая низкая и самая высокая цена в магазине. Среднее учитывает все предложения с одинаковым весом, а медиана показывает середину ряда цен.</p><div id="scenarios" class="scenario-grid"></div><small class="basket-note">Длина полос показывает стоимость в рублях на общей шкале от нуля. Итог рассчитан для указанного количества продуктов. На кассе при покупке целых упаковок сумма может отличаться.</small></section>
+.basket-controls{display:grid;grid-template-columns:minmax(0,1.5fr) auto auto minmax(0,1fr);align-items:end}
+.basket-controls :is(select,button),dialog :is(input,button){min-width:0;height:44px;font:inherit;border:1px solid #96aba1;border-radius:6px;padding:6px 12px;background:white;color:var(--ink)}
+.basket-controls button:disabled{opacity:.5}.basket-controls button:not(:disabled),dialog button{cursor:pointer}
+dialog{width:min(520px,94vw);max-height:90vh;overflow:auto;background:#fffefa;color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:24px}dialog::backdrop{background:#17372b66}
+#basket-editor label{display:block;font-weight:650;margin-top:12px}#basket-name{width:100%}.ingredient-entry{display:flex;gap:8px}.ingredient-entry input{flex:1}
+#chosen-items{min-height:44px;padding:6px;border:1px solid var(--line);border-radius:8px;display:flex;flex-wrap:wrap;gap:6px}.ingredient-chip{display:inline-flex;align-items:center;background:#e4efe5;border-radius:99px;padding-left:12px;overflow-wrap:anywhere}.ingredient-chip button{background:transparent;border:0;height:32px}
+.best-mark{float:right;color:#00c853;font-size:2em;line-height:1;font-weight:900;margin-left:10px}.price-source[open] .source-list{max-height:45vh;overflow:auto}
+.sort-tail{white-space:nowrap}
+@media(max-width:850px){.basket-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.basket-controls>div:first-child{grid-column:1/-1}.basket-controls>div:last-child{grid-column:1/-1}}
+@media(max-width:420px){.basket-controls button{font-size:.85rem;padding:4px}}
+#headline{--headline-max:clamp(1.5rem,3.2vw,2.5rem);font-size:var(--headline-max);height:clamp(6rem,12vw,8rem);margin:.1em 0;overflow-wrap:anywhere;display:flex;align-items:center}
+#headline-text{display:block;width:100%}
+.ingredient-toggle{display:flex;align-items:flex-start;gap:8px;cursor:pointer}
+.ingredient-toggle input{flex-shrink:0;width:18px;height:18px;margin:3px 0;accent-color:var(--green)}
+.ingredient-excluded td{opacity:.55}.ingredient-excluded td:first-child{opacity:1}.ingredient-excluded .ingredient-toggle span{color:var(--muted)}
+.selection-controls{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px}
+.selection-controls button{font-size:.75rem;letter-spacing:normal;text-transform:none;color:var(--green);padding:3px 0}
+#verdict{white-space:pre-line}
+#density-note{font-size:.8rem;line-height:1.45;color:var(--muted)}
+</style><main id="page-top" tabindex="-1"><header><div class="brand"><img src="__LOGO__" alt="" width="144" height="144"><h1>Greedy Toad</h1></div><nav><a href="#overlap">Совпадения</a><a href="#prices">Цены</a><a href="#products">Товары</a><a href="#method">Методика</a><a href="#alcohol">Про бухло</a></nav></header>
+<div class="hero"><span class="eyebrow"><span data-shop="Chizhik">Чижик</span> &nbsp;/&nbsp; <span data-shop="Magnit">Магнит</span> &nbsp;/&nbsp; <span data-shop="5Ka">Пятёрочка</span></span><h2 id="headline"><span id="headline-text"></span></h2><p id="verdict"></p><div class="totals" id="totals"></div><div id="availability"></div></div>
+<div class="toolbar basket-controls"><div><label for="basket">Продуктовая корзина</label><select id="basket"></select></div><button id="create-basket">Создать свою корзину</button><button id="delete-basket" disabled>Удалить корзину</button><div><label for="metric">Какую цену сравнивать</label><select id="metric"></select></div></div>
+<div id="basket-status" role="status"></div>
+<dialog id="basket-editor" aria-labelledby="editor-heading"><form id="basket-form"><h2 id="editor-heading">Своя корзина</h2>
+<label for="basket-name">Название корзины</label><input id="basket-name" required>
+<label for="ingredient-input">Ингредиенты</label><small>Вводите продукты по одному или через запятую, затем нажмите «Добавить».</small>
+<div class="ingredient-entry"><input id="ingredient-input" list="ingredient-options"><datalist id="ingredient-options"></datalist><button type="button" id="add-item">Добавить</button></div>
+<h3>Выбранные ингредиенты</h3><div id="chosen-items"></div><p role="status" id="editor-status"></p>
+<button type="submit">Сохранить</button> <button type="button" id="cancel-basket">Отмена</button></form></dialog>
+<section class="panel"><h2>Сколько стоит выбранная корзина</h2><p>Во всех магазинах сравниваем одинаковое количество продуктов. Для каждого продукта берём цену за единицу. Минимум и максимум — самая низкая и самая высокая цена в магазине. Среднее учитывает все отобранные предложения после пересчёта цены на общую меру, а медиана показывает середину ряда цен.</p><div id="scenarios" class="scenario-grid"></div><small class="basket-note">Длина полос показывает стоимость в рублях на общей шкале от нуля. Итог рассчитан для указанного количества продуктов. На кассе при покупке целых упаковок сумма может отличаться.</small></section>
 <section class="panel" id="overlap"><h2>Где одинаковые товары дешевле?</h2>
 <div class="toolbar"><label for="cloud-pair">Сравнить магазины</label><select id="cloud-pair"></select></div><p id="cloud-summary"></p><div class="cloud-grid"><div><svg id="cloud" viewBox="0 0 510 480" role="group" aria-labelledby="cloud-title"></svg>
 <small id="cloud-guide"></small></div>
 <div class="cloud-detail"><label for="cloud-select">Выбрать товар</label><select id="cloud-select"></select><div id="cloud-evidence"></div></div></div>
-<details><summary>Как мы находим одинаковые товары</summary><p>Сопоставляем товары в наличии из двух выбранных каталогов. Учитываем продукты и хозяйственные товары. Каждая карточка учитывается один раз. Для поиска совпадений убираем из названий фасовку и обозначения упаковки, приводим слова к одному регистру и сравниваем их без учёта порядка. Также используем вручную проверенные пары названий. Оригинальные названия видны при выборе точки.</p><p>Каждая пара «товар и размер» учитывается один раз. Сравниваем цены за 100, 200, 500 или 1 000 г либо мл. Если в обоих магазинах есть упаковки точно такого размера, берём их. Штучные товары сравниваем поштучно. Более крупные упаковки пересчитываем на 1 кг или 1 л, если других в верхнем диапазоне нет. Предложения с неизвестной или противоречивой фасовкой пропускаем. Когда предложений несколько, применяем выбранный способ расчёта. Равенство определяем с точностью до копейки.</p></details></section>
+<details><summary>Как мы находим одинаковые товары</summary><p>Сопоставляем товары в наличии из двух выбранных каталогов. Учитываем продукты и хозяйственные товары. Каждая карточка учитывается один раз. Для поиска совпадений убираем из названий фасовку и обозначения упаковки, приводим слова к одному регистру и сравниваем их без учёта порядка. Также используем вручную проверенные пары названий. Оригинальные названия видны при выборе точки.</p><p>Объединяем совпавшие названия с разными фасовками и пересчитываем цены на одну меру веса, объёма или количества. Сравниваем цены за 100, 200, 500 или 1 000 г либо мл. Штучные товары сравниваем поштучно. Более крупные упаковки пересчитываем на 1 кг или 1 л, если других в верхнем диапазоне нет. Предложения с неизвестной или противоречивой фасовкой пропускаем. Когда предложений несколько, применяем выбранный способ расчёта. Равенство определяем с точностью до копейки.</p></details></section>
 <section class="panel"><h2>На каких продуктах можно сэкономить</h2>
 <p id="chart-caption"></p>
 <p>Для сравнения с ближайшей ценой берём два самых дешёвых магазина. Если их цены совпадают, экономия равна нулю.</p>
@@ -461,15 +670,23 @@ thead button:hover{text-decoration:underline}thead button:focus-visible{outline:
 <div id="drivers"></div></div>
 <div><h3>По сравнению с ближайшим по цене магазином</h3>
 <div id="nearest-drivers"></div></div></div></section>
-<section id="prices"><h2>Из чего складывается стоимость корзины</h2><p>Для каждого продукта указано количество, которое входит в корзину. Верхняя цена в ячейке относится к этому количеству. При выборе минимума или максимума под ней видны исходная цена и фасовка соответствующего предложения. Нажмите на подчёркнутую строку, чтобы посмотреть все предложения магазина.</p><div id="example" class="math"></div><div class="rank-legend"><span>Цена среди магазинов</span><span class="rank-chip rank-lowest">Низкая</span><span class="rank-chip rank-middle">Средняя</span><span class="rank-chip rank-highest">Высокая</span><span class="rank-chip rank-equal">Цены равны</span></div><div class="scroll"><table><thead><tr><th>Продукт</th><th>Количество</th><th data-shop="Chizhik">Чижик</th><th data-shop="Magnit">Магнит</th><th data-shop="5Ka">Пятёрочка</th><th>Где дешевле / экономия</th></tr></thead><tbody id="lines"></tbody><tfoot id="foot"></tfoot></table></div></section>
-<section id="products"><h2>Предложения магазинов</h2><div class="toolbar"><label for="line">Выбрать продукт</label><select id="line"></select></div><div class="rank-legend" id="evidence-scale"></div><div class="scroll"><table class="ledger"><thead><tr><th>Название в каталоге</th><th>Магазин</th><th>Цена упаковки, ₽</th><th>Фасовка</th><th id="measured-price">₽ / меру сравнения</th><th>Карточка товара</th></tr></thead><tbody id="evidence"></tbody></table></div></section>
-<details id="method" class="method"><summary>Методика и состав каталогов</summary>
-<p>Количество продуктов в корзине выбрано для примера. Данных о частоте покупок и объёмах продаж в каталогах нет. Внутри магазина каждый доступный товар учитывается один раз по его идентификатору. Для каждой позиции берём минимальную, среднюю, медианную или максимальную цену за единицу.</p>
-<p>Для каждой позиции умножаем цену за единицу на количество и складываем результаты. В итог входят только позиции, доступные во всех участвующих магазинах. Покупка целых упаковок может обойтись в другую сумму. В карточках экономии делим разницу на стоимость той корзины, с которой сравниваем: ближайшей по цене или самой дорогой. Округляем только при выводе.</p>
-<p>По названиям и категориям отбираем сопоставимые продукты, например молоко 2,5%, сливочное масло 82,5% и яйца С1. Для подсолнечного масла исключаем смеси, ароматизированные варианты и явно указанное нерафинированное масло. Для курицы сравниваем сырое филе, для говядины — говяжий фарш, для свинины — охлаждённые отрубы. Цены на мясо пересчитываем на 1 кг. Свежие овощи сравниваем по всем подходящим фасовкам в пересчёте на килограмм. Готовые и консервированные овощи исключаем. Помидоры черри сравниваем отдельно. Коктейльные томаты без пометки «черри» входят в категорию «Помидоры».</p>
-<p>Для фасованных продуктов выбираем общий для магазинов размер из ряда 100, 200, 500 и 1 000 г или мл. Если подходят несколько размеров, берём ближайший к целевому количеству, при равном расстоянии — меньший. В корзину входит одна такая мера. При наличии точной фасовки во всех магазинах используем её. Иначе пересчитываем цену по фактическому весу или объёму. Яйца считаем поштучно.</p>
-<p>Граммы пересчитываем в килограммы, миллилитры — в литры. Для наборов учитываем суммарный размер упаковки из названия. Количество яиц берём из названия или поля фасовки. Для весовых товаров используем меру, за которую указана цена. Пропускаем противоречивые данные и молоко с весом без указания объёма.</p>
-<p>Источники — Chizhik_ALL_PRODUCTS.csv, Magnit_ALL_PRODUCTS.csv и 5ka_ALL_PRODUCTS.csv. Цены, наличие и ссылки на товары взяты из этих файлов.</p><div class="scroll"><table><thead><tr><th>Строки каталогов</th><th data-shop="Chizhik">Чижик</th><th data-shop="Magnit">Магнит</th><th data-shop="5Ka">Пятёрочка</th></tr></thead><tbody id="audit"></tbody></table></div></details><footer><span data-shop="Chizhik">Чижик</span> × <span data-shop="Magnit">Магнит</span> × <span data-shop="5Ka">Пятёрочка</span> · Сравнение цен на продукты · ₽</footer></main>
+<section id="prices"><h2>Из чего складывается стоимость корзины</h2><p>Для каждого продукта указано количество, которое входит в корзину. Снимите галочку слева, чтобы исключить продукт из расчётов. Верхняя цена в ячейке относится к этому количеству. При выборе минимума или максимума под ней видны исходная цена и фасовка соответствующего предложения. Наведите курсор или нажмите на подчёркнутую строку, чтобы посмотреть все предложения магазина.</p><div id="example" class="math"></div><div class="rank-legend"><span>Цена среди магазинов</span><span class="rank-chip rank-lowest">Низкая</span><span class="rank-chip rank-middle">Средняя</span><span class="rank-chip rank-highest">Высокая</span><span class="rank-chip rank-equal">Цены равны</span></div><div class="scroll"><table><thead><tr><th>Продукт</th><th>Количество</th><th data-shop="Chizhik">Чижик</th><th data-shop="Magnit">Магнит</th><th data-shop="5Ka">Пятёрочка</th><th>Где дешевле / экономия</th></tr></thead><tbody id="lines"></tbody><tfoot id="foot"></tfoot></table></div></section>
+<section id="products"><h2>Предложения магазинов</h2><div class="toolbar"><label for="line">Выбрать продукт</label><select id="line"></select></div><div class="rank-legend" id="evidence-scale"></div><div class="scroll"><table class="ledger"><thead><tr><th>Название в каталоге</th><th>Магазин</th><th>Цена упаковки, ₽</th><th>Фасовка</th><th id="measured-price">₽ / меру сравнения</th><th>Карточка товара</th></tr></thead><tbody id="evidence"></tbody></table></div></section>
+<p id="density-note" hidden><strong>*</strong> Отмеченные значения оценены по формуле. Для молока, кефира, сметаны и сливок используем ρ = 100 / (Ж / 0,93 + С / 1,608 + 100 − Ж − С), где Ж — жирность в процентах (обезжиренный принимаем за 0%), С = 0,09 × (100 − Ж). Масса в кг = объём в л × ρ; объём = масса / ρ. Допущение — 9% сухих веществ в обезжиренной части при 15,5 °C. Для кисломолочных продуктов это приближение, плотность зависит также от состава, температуры и воздуха. Звёздочка у цены означает участие оценочных данных. Исходная цена и фасовка сохраняются в подсказках. <a href="https://dairyprocessinghandbook.tetrapak.com/chapter/chemistry-milk" target="_blank" rel="noopener noreferrer">Формула Tetra Pak</a>.</p>
+<details id="method"  class="method"><summary>Методика и состав каталогов</summary>
+<p>Количество и наименования продуктов в Default корзине выбраны для примера. Данных о сравнении качества товаров, частоте покупок и объёмах продаж в каталогах нет. Внутри магазина каждый доступный товар учитывается один раз по его идентификатору. Для каждой позиции берём минимальную, среднюю, медианную или максимальную цену за единицу.</p>
+<p>Для каждой позиции умножаем цену за единицу на количество и складываем результаты. Итог рассчитываем для полного выбранного набора. Магазины с недостающими ингредиентами отмечаем как неполные корзины и перечисляем пропуски в сводке. Покупка целых упаковок может обойтись в другую сумму. В карточках экономии делим разницу на стоимость той корзины, с которой сравниваем: ближайшей по цене или самой дорогой. Округляем только при выводе.</p>
+<p>По названиям и категориям отбираем сопоставимые продукты, например молоко и сливочное масло любой жирности, а также яйца С1. Для подсолнечного масла исключаем смеси, ароматизированные варианты и явно указанное нерафинированное масло. Целую курицу, филе, грудку, голень, бедро и крылья сравниваем отдельно. Фарш разделяем по виду мяса. Цены на мясо пересчитываем на 1 кг. Свежие овощи сравниваем по всем подходящим фасовкам в пересчёте на килограмм. Готовые и консервированные овощи исключаем. Помидоры черри сравниваем отдельно. Коктейльные томаты без пометки «черри» входят в категорию «Помидоры».</p>
+<p>Для фасованных продуктов задаём общую меру из ряда 100, 200, 500 и 1 000 г или мл. Все подходящие упаковки участвуют в сравнении: цену упаковки делим на её вес или объём и умножаем на указанное количество. Минимальную, среднюю, медианную и максимальную цену считаем по этим нормированным ценам. Яйца считаем поштучно.</p>
+<p>Граммы пересчитываем в килограммы, миллилитры — в литры. Для наборов учитываем суммарный размер упаковки из названия. Количество яиц берём из названия или поля фасовки. Для весовых товаров используем меру, за которую указана цена. Противоречивые данные исключаем. Для обычных молока, кефира, сметаны и сливок с указанной жирностью до 40% допускаем оценочный пересчёт массы и объёма по формуле плотности.</p>
+<p><strong>*</strong> Отмеченные значения оценены по формуле. Для молока, кефира, сметаны и сливок используем ρ = 100 / (Ж / 0,93 + С / 1,608 + 100 − Ж − С), где Ж — жирность в процентах (обезжиренный принимаем за 0%), С = 0,09 × (100 − Ж). Масса в кг = объём в л × ρ; объём = масса / ρ. Допущение — 9% сухих веществ в обезжиренной части при 15,5 °C. Для кисломолочных продуктов это приближение, плотность зависит также от состава, температуры и воздуха. Звёздочка у цены означает участие оценочных данных. Исходная цена и фасовка сохраняются в подсказках. <a href="https://dairyprocessinghandbook.tetrapak.com/chapter/chemistry-milk" target="_blank" rel="noopener noreferrer">Формула Tetra Pak</a>.</p>
+<div class="scroll"><table><thead><tr><th>Строки каталогов</th><th data-shop="Chizhik">Чижик</th><th data-shop="Magnit">Магнит</th><th data-shop="5Ka">Пятёрочка</th></tr></thead><tbody id="audit"></tbody></table></div></details>
+<details id="alcohol" class="method"><summary>Про бухло</summary><p>Упс...</p>
+<p>Понимаю: это мог бы быть один из самых интересных, если не самый интересный, раздел с категориями вроде «Экзистенциальная тоска и поиск смысла через крепкий алкоголь», «Красиво выпить и красиво нажраться», «Выбор дешёвого „Шато де Пакет“ для романтического вечера» или что-то ещё.</p>
+<p>Но, увы, это невозможно: «Чижик» с двумя банками пива — не кандидат для сравнения, «Пятёрочка» не показывает алкоголь в каталоге, а как результат у «Магнита» в итоге не остается пары для сравнения.</p>
+<p>Алкогольный конкурс красоты отменяется — сравнивать нечего.</p></details>
+<dialog id="age-dialog" aria-labelledby="age-title"><h3 id="age-title">Вам уже исполнилось 18 лет?</h3><p>Скан паспорта соседа и подтверждение через мессенджер макс не требуется. Верим на слово.</p>
+<button id="age-yes">Да</button> <button id="age-no" autofocus>Нет</button></dialog><footer><span data-shop="Chizhik">Чижик</span> × <span data-shop="Magnit">Магнит</span> × <span data-shop="5Ka">Пятёрочка</span> · Сравнение цен на продукты · ₽</footer></main>
 <button id="back-to-top" type="button" aria-label="Наверх" title="Наверх" hidden>↑</button>
 <div id="listing-popup" class="source-list" hidden></div>
 <script type="application/json" id="data">__DATA__</script><script>
@@ -500,12 +717,18 @@ function sortedRows(id,rows,columns){
    return state.direction*(typeof x==='number'?x-y:collator.compare(x,y));
  });
 }
+function setSortLabel(button,text){
+ const split=text.lastIndexOf(' ');
+ const tail=document.createElement('span');
+ tail.className='sort-tail';tail.textContent=text.slice(split+1);
+ button.replaceChildren(text.slice(0,split+1),tail);
+}
 function enableSorting(id,refresh){
  const headers=el(id).closest('table').tHead.rows[0].cells;
  Array.from(headers).forEach((header,column)=>{
    const button=document.createElement('button');
    button.type='button';
-   button.textContent=header.textContent;
+   setSortLabel(button,header.textContent);
    button.title='Сортировка: '+button.textContent;
    header.replaceChildren(button);
    button.onclick=()=>{
@@ -528,6 +751,13 @@ el('metric').innerHTML=Object.entries(strategies).map(([key,{label}])=>
  `<option value="${key}">${label}</option>`).join('');
 el('metric').value='low';
 function listingHint(lineName,shop,metric,caption,selectedRow){
+ return `<details class="price-source" data-line="${esc(lineName)}" data-store="${esc(shop)}" data-metric="${metric}" data-row="${selectedRow??''}"><summary aria-label="${esc(shopName(shop)+' '+caption+', предложения магазина')}">${esc(caption)}</summary><div class="source-list"></div></details>`;
+}
+function fillListing(detail){
+ if(!detail?.matches('details[data-line]')) return;
+ const list=detail.querySelector('.source-list');
+ if(list.childElementCount) return;
+ const {line:lineName,store:shop,metric,row}=detail.dataset, selectedRow=Number(row);
  const sorted=data.products.filter(p=>p.line===lineName && p.shop===shop)
    .sort((a,b)=>a.rate-b.rate || a.row-b.row);
  const n=sorted.length;
@@ -543,12 +773,11 @@ function listingHint(lineName,shop,metric,caption,selectedRow){
  function annotation(index){
    return [sorted[index].row===selectedRow?'Выбранное предложение':'',role(index)].filter(Boolean).join(' · ');
  }
- const entries=sorted.map((p,i)=>`<article>${annotation(i)?'<small class="price-role">'+annotation(i)+'</small>':''}<strong lang="ru">${esc(p.title)}</strong>
+ const entries=sorted.map((p,i)=>`<article>${annotation(i)?'<small class="price-role">'+annotation(i)+'</small>':''}<strong lang="ru">${esc(p.title)}${p.estimated?'*':''}</strong>
    <small>Фасовка · ${esc(p.listed_size || 'не указана')}</small>
    <small>Цена в каталоге · ₽${fmt(p.price)}</small>
-   <small>В пересчёте ${packLabel(p.size,p.unit)} · ₽${fmt(p.rate)}/${unitName(p.unit)}</small>${productLink(p)}</article>`).join('');
- return `<details class="price-source"><summary aria-label="${esc(shopName(shop)+' '+caption+', предложения магазина')}">${esc(caption)}</summary>
-   <div class="source-list"><small>${label}</small>${entries}</div></details>`;
+   <small>${p.estimated?'* ':''}В пересчёте ${packLabel(p.size,p.unit)} · ₽${fmt(p.rate)}/${unitName(p.unit)}</small>${p.estimated?'<small>'+esc(p.basis)+'</small>':''}${productLink(p)}</article>`).join('');
+ list.innerHTML=`<small>${label}</small>${entries}`;
 }
 function priceRanks(line,metric){
  const ranks={};
@@ -566,21 +795,22 @@ function priceRanks(line,metric){
 }
 function priceCell(line,shop,metric,rank){
  const stats=line.stats[shop];
- if(!stats) return '<td>—</td>';
+ if(!stats) return '<td>'+((line.unavailable||[]).includes(shop)?'Нет в наличии':'—')+'</td>';
  let caption='₽'+fmt(stats[metric])+'/'+unitName(line.unit);
  if(metric==='low' || metric==='high'){
    const selected=data.products.filter(p=>p.line===line.name && p.shop===shop && p.rate===stats[metric]);
    const packs=selected.map(p=>'₽'+fmt(p.price)+' · '+(p.listed_size || amountLabel(p.size,p.unit)));
    caption='В каталоге: '+[...new Set(packs)].join(' / ');
  }
+ const approximate=data.products.some(p=>p.line===line.name && p.shop===shop && p.estimated && ((metric!=='low' && metric!=='high') || p.rate===stats[metric]));
  const rankLabel=rank==='equal'?'Во всех магазинах цена одинакова':({lowest:'Самая низкая цена',middle:'Средняя по рангу цена',highest:'Самая высокая цена'}[rank]||'');
  const badge=rank?' rank-chip rank-'+rank:'';
  const note=rank?`<span class="sr-only">, ${rankLabel}</span>`:'';
- const cost=active.every(s=>line.stats[s]) ? `<div class="line-cost${badge}"${rank?' title="'+rankLabel+'"':''}>₽${fmt(line.qty*stats[metric])}${note}</div><small>за ${amountLabel(line.qty,line.unit)}</small>` : '<small>Вне корзины</small>';
+ const cost=`<div class="line-cost${badge}"${rank?' title="'+rankLabel+'"':''}>₽${fmt(line.qty*stats[metric])}${approximate?'*':''}${note}</div><small>за ${amountLabel(line.qty,line.unit)}</small>`;
  return '<td>'+cost+listingHint(line.name,shop,metric,caption)+'<small>Предложений: '+stats.n+'</small></td>';
 }
 function basketTotals(lines, metric){
- return shops.map(shop=>active.includes(shop) && lines.length ? lines.reduce((total,line)=>total+line.qty*line.stats[shop][metric],0) : null);
+ return shops.map(shop=>active.includes(shop) && lines.length && lines.every(line=>line.stats[shop]) ? lines.reduce((total,line)=>total+line.qty*line.stats[shop][metric],0) : null);
 }
 function ranking(values){
  const priced=values.filter(v=>v!==null);
@@ -589,9 +819,11 @@ function ranking(values){
  const winners=shops.filter((shop,i)=>values[i]!==null && Math.abs(values[i]-low)<.005);
  return {winners,gap:high-low,percent:100*(high-low)/high};
 }
+function shopOrder(totals){
+ return shops.map((shop,i)=>({shop,cost:totals[i]})).sort((a,b)=>(a.cost??Infinity)-(b.cost??Infinity));
+}
 function basketSavings(totals){
- const ranked=shops.map((shop,i)=>({shop,cost:totals[i]}))
-   .filter(entry=>entry.cost!==null).sort((a,b)=>a.cost-b.cost);
+ const ranked=shopOrder(totals).filter(entry=>entry.cost!==null);
  if(ranked.length<2) return '<p>Недостаточно данных</p>';
  const [cheapest,nearest]=ranked, highest=ranked[ranked.length-1];
  function comparison(label,other){
@@ -605,8 +837,8 @@ function scenarioChart(lines){
  const scenarios=Object.entries(strategies).map(([key,profile])=>({...profile,totals:basketTotals(lines,key)}));
  const max=Math.max(1,...scenarios.flatMap(s=>s.totals));
  el('scenarios').innerHTML=scenarios.map(({title,label,totals})=>{
-   const bars=totals.map((cost,i)=>`<div class="bar-label">${shopLabel(shops[i])}<b>${cost===null?'—':'₽'+fmt(cost)}</b></div>
-     <div class="rail" aria-hidden="true"><i class="fill" data-shop="${esc(shops[i])}" style="width:${100*cost/max}%"></i></div>`).join('');
+   const bars=shopOrder(totals).map(({shop,cost})=>`<div class="bar-label">${shopLabel(shop)}<b>${cost===null?'Неполная корзина':'₽'+fmt(cost)}</b></div>
+     <div class="rail" aria-hidden="true"><i class="fill" data-shop="${esc(shop)}" style="width:${100*cost/max}%"></i></div>`).join('');
    return `<div class="scenario"><h3>${title}</h3><h4>${label}</h4>${bars}${basketSavings(totals)}</div>`;
  }).join('');
 }
@@ -648,12 +880,12 @@ function catalogChart(metric){
  const names=pair.shops;
  const palette={Chizhik:'#146453',Magnit:'#a33e49','5Ka':'#4764a3'};
  const colors=names.map(shop=>palette[shop]);
- el('cloud-guide').textContent=`Выше диагонали дешевле в магазине «${shopName(names[0])}», ниже — в магазине «${shopName(names[1])}». Одна точка — один товар в общем размере. На обеих осях одинаковая логарифмическая шкала цен в рублях.`;
+ el('cloud-guide').textContent=`Выше диагонали дешевле в магазине «${shopName(names[0])}», ниже — в магазине «${shopName(names[1])}». Одна точка — один товар с ценами за одинаковый вес, объём или число штук. На обеих осях одинаковая логарифмическая шкала цен в рублях.`;
  const points=pair.points.map(p=>({...p,prices:p.offers.map(g=>cloudCost(g,metric))}));
  const select=el('cloud-select'), svg=el('cloud');
  const prior=Number(select.value)||0;
  if(!points.length){
-   el('cloud-summary').textContent='В выбранных каталогах нет совпадений по названию и фасовке.';
+   el('cloud-summary').textContent='В выбранных каталогах нет совпадений по названию и совместимой единице измерения.';
    select.innerHTML='';svg.innerHTML='';el('cloud-evidence').innerHTML='';
    select.disabled=true;return;
  }
@@ -664,7 +896,7 @@ function catalogChart(metric){
    p.side=c===m?2:c<m?0:1;
    counts[p.side]++;
  }
- el('cloud-summary').innerHTML=`Совпадений по товару и размеру: <b>${points.length}</b>. Дешевле в магазине ${shopLabel(names[0])} — <b>${counts[0]}</b>, в магазине ${shopLabel(names[1])} — <b>${counts[1]}</b>. Одинаковая цена — <b>${counts[2]}</b>.`;
+ el('cloud-summary').innerHTML=`Совпадений по названию товара (после пересчёта цены): <b>${points.length}</b>. Дешевле в магазине ${shopLabel(names[0])} — <b>${counts[0]}</b>, в магазине ${shopLabel(names[1])} — <b>${counts[1]}</b>. Одинаковая цена — <b>${counts[2]}</b>.`;
  select.innerHTML=points.map((p,i)=>`<option value="${i}">${esc(p.offers[0][0].title)} · ${cloudMeasure(p)}</option>`).join('');
  const logs=points.flatMap(p=>p.prices.map(v=>Math.log10(v)));
  const lo=Math.min(...logs)-.09, hi=Math.max(...logs)+.09;
@@ -685,7 +917,7 @@ function catalogChart(metric){
    select.value=String(index);
    svg.querySelector('.selected')?.classList.remove('selected');
    svg.querySelector('[data-i="'+index+'"]').classList.add('selected');
-   el('cloud-evidence').innerHTML=p.offers.map((group,i)=>`<article>${shopLabel(names[i])} <b>₽${fmt(p.prices[i])} / ${cloudMeasure(p)}</b>${group.map(o=>`<small><span lang="ru">${esc(o.title)}</span><br>₽${fmt(o.price)} ÷ ${packLabel(o.size,p.unit)} × ${cloudMeasure(p)} = <b>₽${fmt(o.cost)}</b> · ${productLink(o,names[i])}</small>`).join('')}</article>`).join('');
+   el('cloud-evidence').innerHTML=p.offers.map((group,i)=>`<article>${p.side===i||p.side===2?'<strong class="best-mark" aria-label="Лучшая цена">✓</strong>':''}${shopLabel(names[i])} <b>₽${fmt(p.prices[i])}${group.some(o=>o.estimated)?'*':''} / ${cloudMeasure(p)}</b>${group.map(o=>`<small><span lang="ru">${esc(o.title)}${o.estimated?'*':''}</span><br>₽${fmt(o.price)} ÷ ${packLabel(o.size,p.unit)} × ${cloudMeasure(p)} = <b>₽${fmt(o.cost)}</b> · ${productLink(o,names[i])}${o.estimated?'<br>'+esc(o.basis):''}</small>`).join('')}</article>`).join('');
  }
  for(const dot of svg.querySelectorAll('circle')){
    const show=()=>inspect(Number(dot.dataset.i));
@@ -704,29 +936,69 @@ function workedExample(lines,key){
    Цена одной упаковки — ${fmt(offer.price)} ₽ за ${packLabel(offer.size,line.unit)}, или ${fmt(offer.rate)} ₽/${unitName(line.unit)}.
    ${selection} В корзине ${amountLabel(line.qty,line.unit)} этого продукта стоят <b>${fmt(line.qty*stat[key])} ₽</b>.`;
 }
+function fitHeadline(){
+ const heading=el('headline'), text=el('headline-text');
+ heading.style.removeProperty('font-size');
+ const maximum=parseFloat(getComputedStyle(heading).fontSize);
+ let low=1, high=maximum;
+ for(let step=0;step<12;step++){
+   const size=(low+high)/2;
+   heading.style.fontSize=size+'px';
+   if(text.scrollHeight<=heading.clientHeight && text.scrollWidth<=heading.clientWidth) low=size;
+   else high=size;
+ }
+ heading.style.fontSize=low+'px';
+}
+const excludedIngredients=new Map();
+function excludedForBasket(){
+ const basket=el('basket').value;
+ if(!excludedIngredients.has(basket)) excludedIngredients.set(basket,new Set());
+ return excludedIngredients.get(basket);
+}
 function render(){
- const key=el('metric').value, lines=basketLines(), common=lines.filter(l=>active.length>=2 && active.every(s=>l.stats[s]));
- const sums=basketTotals(common,key);
+ const key=el('metric').value, allLines=basketLines(), excluded=excludedForBasket(), lines=allLines.filter(line=>!excluded.has(line.name)), common=lines.filter(l=>active.length>=2 && active.every(s=>l.stats[s]));
+ el('density-note').hidden=!data.products.some(product=>product.estimated && allLines.some(line=>line.name===product.line));
+ const sums=basketTotals(lines,key);
  const rank=ranking(sums);
- el('headline').innerHTML=!rank?'Нет общей корзины':rank.gap<.005?'Стоимость корзины одинакова':rank.winners.map(shopLabel).join(' / ')+' — самая дешёвая корзина';
- el('verdict').textContent=rank?`В корзине позиций: ${common.length}. Разница между самой дешёвой и самой дорогой корзиной — ${fmt(rank.gap)} ₽ (${fmt(rank.percent)}%).`:'Для сравнения нужны общие позиции хотя бы в двух магазинах.';
- el('totals').innerHTML=shops.map((s,i)=>'<div>'+shopLabel(s)+'<b>'+(sums[i]===null?'—':'₽'+fmt(sums[i]))+'</b></div>').join('');
+ const order=shopOrder(sums), counted=order.filter(x=>x.cost!==null);
+ const shopIn={Chizhik:'«Чижике»',Magnit:'«Магните»','5Ka':'«Пятёрочке»'};
+ const missing=shops.map(shop=>({shop,items:lines.filter(line=>!line.stats[shop]).map(line=>line.name)})).filter(entry=>entry.items.length);
+ const missingText=missing.map(({shop,items})=>'В магазине '+shopLabel(shop)+' отсутствуют продукты: '+items.map(esc).join(', ')+'.');
+ const cheapest=counted.length?counted.filter(entry=>Math.abs(entry.cost-counted[0].cost)<.005):[];
+ const winner=cheapest.length
+   ? (missing.length?'Самая дешёвая полная корзина в ':'Самая дешёвая выбранная корзина в ')+cheapest.map(({shop})=>`<span data-shop="${esc(shop)}">${shopIn[shop]}</span>`).join(' и ')
+   : lines.length?'Полная корзина недоступна во всех трёх магазинах.':'Выберите продукты для расчёта корзины.';
+ el('headline-text').innerHTML=[...missingText,winner].join('<br>');
+ fitHeadline();
+ const difference=(label,other)=>{const gap=other.cost-counted[0].cost;return `Разница между самой дешёвой и ${label} корзиной — ${fmt(gap)} ₽ (${fmt(100*gap/other.cost)}%).`;};
+ el('verdict').textContent=(missing.length?`Вы можете отключить отсутствующие товары для определения стоимости оставшейся корзины.\n\n`:'')+`В выбранной корзине позиций: ${lines.length}. Полная корзина доступна в ${counted.length} из ${shops.length} магазинов. `+(rank?difference('ближайшей по цене',counted[1])+' '+difference('самой дорогой',counted.at(-1)):counted.length?'Для сравнения стоимости нужны хотя бы две полные корзины.':'');
+ el('totals').innerHTML=order.map(({shop,cost})=>'<div>'+shopLabel(shop)+'<b>'+(cost===null?(lines.length?'Неполная корзина':'—'):'₽'+fmt(cost))+'</b></div>').join('');
  el('availability').innerHTML=shops.filter(s=>!active.includes(s)).map(s=>shopLabel(s)+' · нет товаров в файле '+esc(data.files[s])+'.').join(' ');
  const changes=common.map(l=>({...l,...ranking(shops.map(s=>l.stats[s]?l.qty*l.stats[s][key]:null))})).sort((a,b)=>b.gap-a.gap);
  catalogChart(key);
- scenarioChart(common);
+ scenarioChart(lines);
  differenceChart(changes,key);
  workedExample(common,key);
- el('foot').innerHTML=`<tr><th colspan="2">Итого · позиций: ${common.length}</th>${sums.map(n=>'<td><b>'+(n===null?'—':'₽'+fmt(n))+'</b></td>').join('')}<td>${rank?'₽'+fmt(rank.gap):'—'}</td></tr>`;
- const cost=shop=>line=>line.stats[shop] && common.includes(line) ? line.qty*line.stats[shop][key] : null;
+ el('foot').innerHTML=`<tr><th colspan="2">Полная корзина · позиций: ${lines.length}</th>${sums.map(n=>'<td><b>'+(n===null?'—':'₽'+fmt(n))+'</b></td>').join('')}<td>${rank?'₽'+fmt(rank.gap):'—'}</td></tr>`;
+ const cost=shop=>line=>line.stats[shop] ? line.qty*line.stats[shop][key] : null;
  const savings=line=>changes.find(x=>x.name===line.name)?.gap;
- const ordered=sortedRows('lines',lines,[l=>l.name,l=>l.qty,...shops.map(cost),savings]);
+ const ordered=sortedRows('lines',allLines,[l=>l.name,l=>l.qty,...shops.map(cost),savings]);
  el('lines').innerHTML=ordered.map(l=>{
  const result=changes.find(x=>x.name===l.name);
  const ranks=priceRanks(l,key);
- return '<tr><td>'+esc(l.name)+'<small>'+l.group+' · ₽/'+unitName(l.unit)+'</small></td><td>'+amountLabel(l.qty,l.unit)+'</td>'+shops.map(s=>priceCell(l,s,key,ranks[s])).join('')+'<td>'+(result?result.winners.map(shopLabel).join(' / ')+'<small>₽'+fmt(result.gap)+'</small>':'Вне корзины')+'</td></tr>'}).join('');
+ return '<tr class="'+(excluded.has(l.name)?'ingredient-excluded':'')+'"><td><label class="ingredient-toggle"><input type="checkbox" data-ingredient="'+esc(l.name)+'" '+(excluded.has(l.name)?'':'checked')+' aria-label="'+esc('Учитывать '+l.name)+'"><span>'+esc(l.name)+'<small>'+l.group+' · ₽/'+unitName(l.unit)+'</small></span></label></td><td>'+amountLabel(l.qty,l.unit)+'</td>'+shops.map(s=>priceCell(l,s,key,ranks[s])).join('')+'<td>'+(result?result.winners.map(shopLabel).join(' / ')+'<small>₽'+fmt(result.gap)+'</small>':(excluded.has(l.name)?'Отключено':'Вне корзины'))+'</td></tr>'}).join('');
  labelTableCells('prices');
 }
+el('lines').addEventListener('change',event=>{
+ const checkbox=event.target.closest('input[data-ingredient]');
+ if(!checkbox)return;
+ const excluded=excludedForBasket();
+ if(checkbox.checked)excluded.delete(checkbox.dataset.ingredient);
+ else excluded.add(checkbox.dataset.ingredient);
+ render();
+ const restored=Array.from(el('lines').querySelectorAll('input[data-ingredient]')).find(input=>input.dataset.ingredient===checkbox.dataset.ingredient);
+ restored?.focus({preventScroll:true});
+});
 function labelTableCells(section){
  const table=el(section).querySelector('table');
  const headers=Array.from(table.tHead.rows[0].cells,cell=>cell.textContent.trim());
@@ -760,9 +1032,9 @@ function measuredPriceBadge(value,low,high){
  return `<strong class="rank-chip" title="${description}" style="background:${mix(start,end)};color:${mix(inkStart,inkEnd)}">${text}</strong>`;
 }
 function evidence(){
- const line=data.lines.find(l=>l.name===el('line').value);
+ const line=lineByName.get(el('line').value);
  const header=el('measured-price').querySelector('button');
- header.textContent=line?.qty!=null?'₽ / '+amountLabel(line.qty,line.unit):'₽ / меру сравнения';
+ setSortLabel(header,line?.qty!=null?'₽ / '+amountLabel(line.qty,line.unit).replaceAll(' ',' '):'₽ / меру сравнения');
  header.title='Сортировка: '+header.textContent;
  const measuredCost=p=>p.rate*line.qty;
  const rows=data.products.filter(p=>p.line===el('line').value).sort((a,b)=>a.shop.localeCompare(b.shop)||a.rate-b.rate);
@@ -773,15 +1045,18 @@ function evidence(){
    ? `<span class="rank-chip rank-equal">Все предложения · ₽${fmt(low)}</span>`
    : `<span>Минимум · ₽${fmt(low)}</span><i class="price-gradient-key" aria-hidden="true"></i><span>Максимум · ₽${fmt(high)}</span>`;
  const ordered=sortedRows('evidence',rows,[p=>p.title,p=>p.shop,p=>p.price,p=>p.size,measuredCost,p=>p.url||null]);
- el('evidence').innerHTML=ordered.map(p=>'<tr><td>'+listingHint(p.line,p.shop,el('metric').value,p.title,p.row)+'</td><td>'+shopLabel(p.shop)+'</td><td>'+fmt(p.price)+'</td><td>'+packLabel(p.size,p.unit)+'<small>'+esc(p.basis)+'</small></td><td>'+measuredPriceBadge(displayedCost(p),low,high)+'</td><td>'+productLink(p)+'</td></tr>').join('');
+ el('evidence').innerHTML=ordered.map(p=>'<tr><td>'+listingHint(p.line,p.shop,el('metric').value,p.title+(p.estimated?'*':''),p.row)+'</td><td>'+shopLabel(p.shop)+'</td><td>'+fmt(p.price)+'</td><td>'+packLabel(p.size,p.unit)+'<small>'+esc(p.basis)+'</small></td><td>'+measuredPriceBadge(displayedCost(p),low,high)+(p.estimated?'*':'')+'</td><td>'+productLink(p)+'</td></tr>').join('');
  labelTableCells('products');
 }
 const lineByName=new Map(data.lines.map(line=>[line.name,line]));
-el('basket').innerHTML=Object.keys(data.baskets).map(name=>'<option>'+esc(name)+'</option>').join('');
+__BASKET_EDITOR__
 function basketLines(){
- return data.baskets[el('basket').value].map(name=>lineByName.get(name));
+ const name=el('basket').value;
+ return customBaskets.has(name)?customBaskets.get(name).map(searchIngredient):data.baskets[name].map(item=>lineByName.get(item));
 }
 function selectBasket(){
+ el('delete-basket').disabled=!customBaskets.has(el('basket').value);
+ el('basket-status').textContent='';
  const select=el('line'), previous=select.value, lines=basketLines();
  select.replaceChildren(...lines.map(line=>new Option(line.name,line.name)));
  if(lines.some(line=>line.name===previous)) select.value=previous;
@@ -790,9 +1065,15 @@ function selectBasket(){
 }
 el('basket').onchange=selectBasket;
 const reasons=new Set(shops.flatMap(s=>Object.keys(data.audits[s])));
+function auditCell(reason,shop){
+ const count=data.audits[shop][reason]||0, rows=data.audit_details[shop][reason];
+ if(!count || !rows?.length) return count;
+ const items=rows.map(p=>`<article><strong>${esc(p.title)}${p.estimated?'*':''}</strong><small>Фасовка · ${esc(p.listed_size||'не указана')}</small><small>Цена в каталоге · ${esc(p.raw_price||'не указана')} ₽</small>${productLink(p,shop)}</article>`).join('');
+ return `<details class="price-source"><summary>${count}</summary><div class="source-list">${items}</div></details>`;
+}
 function audit(){
  const ordered=sortedRows('audit',[...reasons],[k=>k,...shops.map(s=>k=>data.audits[s][k]||0)]);
- el('audit').innerHTML=ordered.map(k=>'<tr><td>'+esc(k)+'</td>'+shops.map(s=>'<td>'+(data.audits[s][k]||0)+'</td>').join('')+'</tr>').join('');
+ el('audit').innerHTML=ordered.map(k=>'<tr><td>'+esc(k)+'</td>'+shops.map(s=>'<td>'+auditCell(k,s)+'</td>').join('')+'</tr>').join('');
 }
 // A native title tooltip cannot contain a clickable link. Keep click-to-expand
 // details for touch and keyboard, and show the same entries on mouse hover.
@@ -800,6 +1081,7 @@ function enableListingHover(){
  const popup=el('listing-popup');
  let owner=null, timer;
  function close(){clearTimeout(timer);popup.hidden=true;owner=null;}
+ document.addEventListener('toggle',event=>{if(event.target.open)fillListing(event.target);},true);
  function scheduleClose(){clearTimeout(timer);timer=setTimeout(close,180);}
  document.addEventListener('pointerover',event=>{
    if(event.pointerType!=='mouse') return;
@@ -809,6 +1091,7 @@ function enableListingHover(){
    clearTimeout(timer);
    if(owner===summary) return;
    owner=summary;
+   fillListing(summary.parentElement);
    popup.innerHTML=summary.nextElementSibling.innerHTML;
    popup.hidden=false;
    const box=summary.getBoundingClientRect();
@@ -821,7 +1104,12 @@ function enableListingHover(){
    if(owner && (owner.contains(event.target)||popup.contains(event.target)) &&
       !popup.contains(event.relatedTarget) && !owner.contains(event.relatedTarget)) scheduleClose();
  });
- document.addEventListener('click',event=>{if(!popup.contains(event.target)) close();});
+ document.addEventListener('click',event=>{if(!popup.contains(event.target)){
+   close();
+   for(const detail of document.querySelectorAll('details.price-source[open]')){
+     if(!detail.contains(event.target)) detail.open=false;
+   }
+ }});
  document.addEventListener('keydown',event=>{if(event.key==='Escape') close();});
  window.addEventListener('resize',close);
  document.addEventListener('scroll',event=>{if(!popup.contains(event.target)) close();},true);
@@ -833,11 +1121,33 @@ el('cloud-pair').onchange=()=>{
 };
 enableListingHover();
 enableSorting('lines',render);
+const selectionControls=document.createElement('div');
+selectionControls.className='selection-controls';
+for(const [label,include] of [['Вкл. все',true],['Выкл. все',false]]){
+ const button=document.createElement('button');
+ button.type='button';button.textContent=label;
+ button.onclick=()=>{
+   const excluded=excludedForBasket();
+   excluded.clear();
+   if(!include)for(const line of basketLines())excluded.add(line.name);
+   render();
+ };
+ selectionControls.append(button);
+}
+el('lines').closest('table').tHead.rows[0].cells[0].append(selectionControls);
 enableSorting('evidence',evidence);
 enableSorting('audit',audit);
 audit();
 el('line').onchange=evidence;el('metric').onchange=()=>{render();evidence();};
 document.querySelector('a[href="#method"]').onclick=()=>el('method').open=true;
+const alcohol=el('alcohol'), ageDialog=el('age-dialog');
+function askAge(){if(!ageDialog.open) ageDialog.showModal();}
+alcohol.querySelector('summary').onclick=event=>{if(!alcohol.open){event.preventDefault();askAge();}};
+document.querySelector('a[href="#alcohol"]').onclick=()=>{if(!alcohol.open)askAge();};
+el('age-yes').onclick=()=>{ageDialog.close();alcohol.open=true;};
+el('age-no').onclick=()=>ageDialog.close();
+if('scrollRestoration' in history) history.scrollRestoration='manual';
+window.addEventListener('pageshow',()=>window.scrollTo(0,0));
 const backToTop=el('back-to-top');
 function updateBackToTop(){backToTop.hidden=window.scrollY<160;}
 window.addEventListener('scroll',updateBackToTop,{passive:true});
@@ -846,6 +1156,9 @@ backToTop.onclick=()=>{
  el('page-top').focus({preventScroll:true});
  window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 };
+const headlineObserver=new ResizeObserver(fitHeadline);
+headlineObserver.observe(el('headline'));
+document.fonts.ready.then(fitHeadline);
 selectBasket();
 updateBackToTop();
 </script></html>'''
@@ -859,9 +1172,10 @@ def main():
     args = parser.parse_args()
     data = analyze(args.folder or project_dir / 'product_lists')
     output = args.output or (args.folder or project_dir) / 'grocery_dashboard.html'
-    payload = json.dumps(data, ensure_ascii=False, allow_nan=False).replace('<', r'\u003c')
-    logo = base64.b64encode((project_dir / 'logo.png').read_bytes()).decode('ascii')
-    page = HTML.replace('__LOGO__', 'data:image/png;base64,' + logo).replace('__DATA__', payload)
+    payload = json.dumps(data, separators=(',', ':'), ensure_ascii=False, allow_nan=False).replace('<', r'\u003c')
+    logo = base64.b64encode((project_dir / 'assets' / 'logo.png').read_bytes()).decode('ascii')
+    editor = (project_dir / 'assets' / 'basket-editor.js').read_text(encoding='utf-8')
+    page = HTML.replace('__BASKET_EDITOR__', editor).replace('__LOGO__', 'data:image/png;base64,' + logo).replace('__DATA__', payload)
     output.write_text(page, encoding='utf-8')
     shared = [line for line in data['lines'] if line['name'] in BASKETS['Default'] and len(data['active']) >= 2 and all(s in line['stats'] for s in data['active'])]
     print(f'{output} | {len(shared)} shared staples')

@@ -9,7 +9,9 @@ results_*/
 dist/
 logo.png
 product_*/
-assets/
+assets/*
+!assets/logo.png
+!assets/basket-editor.js
 grocery_dashboard.html
 magnit*/
 
