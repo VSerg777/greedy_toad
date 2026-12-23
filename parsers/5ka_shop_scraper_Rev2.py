@@ -5,6 +5,8 @@ import csv
 import datetime
 import re
 from patchright.async_api import async_playwright
+from pathlib import Path
+
 
 # ==========================================
 # 📦 СПИСОК КАТЕГОРИЙ
@@ -143,10 +145,12 @@ MAX_OFFSET = 1000
 MAX_RETRIES = 3
 MAX_DEPTH = 3
 MAX_SUBCATS = 60
-RESULTS_DIR = "results_5ka"
 
-COMBINED_RESULTS_DIR = "product_lists"
-STATE_JSON = 'service_scripts'
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]  # greedy_toads/
+COMBINED_RESULTS = PROJECT_ROOT / "product_lists" / "5_KA_ALL_PRODUCTS.csv"
+STATE_JSON = PROJECT_ROOT / "service_scripts" / "5ka_state.json"
+RESULTS_DIR = PROJECT_ROOT / "results_5ka"
 
 log_messages = []
 def log(msg):
@@ -425,7 +429,7 @@ async def main():
     os.makedirs(RESULTS_DIR, exist_ok=True)
     
     # 2. Проверка файла сессии
-    if os.path.exists(os.path.join(STATE_JSON,  "5ka_state.json")):
+    if os.path.exists(STATE_JSON):
         print("✅ Файл 5ka_state.json найден")
     else:
         print("⚠️ Файл 5ka_state.json НЕ НАЙДЕН (адрес не будет выбран)")
@@ -450,9 +454,9 @@ async def main():
         )
 
         # === ЗАГРУЗКА СЕССИИ ===
-        if os.path.exists(os.path.join(STATE_JSON,  "5ka_state.json")):
+        if os.path.exists(STATE_JSON):
             print("♻️ Загружаем сохраненную сессию из 5ka_state.json...")
-            with open(os.path.join(STATE_JSON,  "5ka_state.json"), "r", encoding="utf-8") as f:
+            with open(STATE_JSON, "r", encoding="utf-8") as f:
                 state = json.load(f)
             if state.get("cookies"):
                 await context.add_cookies(state["cookies"])
@@ -541,7 +545,7 @@ async def main():
 
     all_json = os.path.join(RESULTS_DIR, "5KA_ALL_PRODUCTS.json")
     all_csv = os.path.join(RESULTS_DIR, "5_KA_ALL_PRODUCTS.csv")
-    all_csv_product_lists = os.path.join(COMBINED_RESULTS_DIR, "5_KA_ALL_PRODUCTS.csv")
+    all_csv_product_lists = COMBINED_RESULTS
     with open(all_json, "w", encoding="utf-8") as f:
         json.dump(all_products, f, ensure_ascii=False, indent=2)
     with open(all_csv, "w", encoding="utf-8-sig", newline="") as f:

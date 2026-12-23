@@ -5,6 +5,7 @@ import csv
 import re
 import datetime
 from patchright.async_api import async_playwright
+from pathlib import Path
 
 # ==========================================
 # 📦 СПИСОК КАТЕГОРИЙ
@@ -45,10 +46,10 @@ FIELDNAMES = [
     "weight", "rating", "product_url", "in_stock"
 ]
 
-RESULTS_DIR = "results_chizhik"
-
-COMBINED_RESULTS_DIR = "product_lists"
-STATE_JSON = 'service_scripts'
+PROJECT_ROOT = Path(__file__).resolve().parents[1]  # greedy_toads/
+COMBINED_RESULTS = PROJECT_ROOT / "product_lists" / "CHIZHIK_ALL_PRODUCTS.csv"
+STATE_JSON = PROJECT_ROOT / "service_scripts" / "chizhik_state.json"
+RESULTS_DIR = PROJECT_ROOT / "results_chizhik"
 
 log_messages = []
 
@@ -385,9 +386,9 @@ async def main():
         page = context.pages[0] if context.pages else await context.new_page()
 
         # === ЗАГРУЗКА СЕССИИ (COOKIES + LOCALSTORAGE) ===
-        if os.path.exists("service_scripts/chizhik_state.json"):
+        if os.path.exists(STATE_JSON):
             log("♻️ Загружаем сохраненную сессию из chizhik_state.json...")
-            with open("service_scripts/chizhik_state.json", "r", encoding="utf-8") as f:
+            with open(STATE_JSON, "r", encoding="utf-8") as f:
                 state = json.load(f)
             
             # 1. Восстанавливаем cookie
@@ -573,13 +574,13 @@ async def main():
     for cat_name, products in cleaned_data.items():
         all_products_flat.extend(products)
 
-    with open(f"{RESULTS_DIR}/ALL_PRODUCTS.json", "w", encoding="utf-8") as f:
+    with open(f"{RESULTS_DIR}/CHIZHIK_ALL_PRODUCTS.json", "w", encoding="utf-8") as f:
         json.dump(cleaned_data, f, ensure_ascii=False, indent=2)
-    with open(f"{RESULTS_DIR}/ALL_PRODUCTS.csv", "w", encoding="utf-8-sig", newline="") as f:
+    with open(f"{RESULTS_DIR}/CHIZHIK_ALL_PRODUCTS.csv", "w", encoding="utf-8-sig", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
         writer.writeheader()
         writer.writerows(all_products_flat)
-    with open(f"{COMBINED_RESULTS_DIR}/CHIZHIK_ALL_PRODUCTS.csv", "w", encoding="utf-8-sig", newline="") as f:
+    with open(COMBINED_RESULTS, "w", encoding="utf-8-sig", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
         writer.writeheader()
         writer.writerows(all_products_flat)

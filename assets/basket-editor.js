@@ -29,6 +29,7 @@ try {
 function searchIngredient(name){
  name=ingredientName(name);
  if(lineByName.has(name)) return lineByName.get(name);
+ if(searchedLines.has(name)) return searchedLines.get(name);
  const words=text=>normalized(text).match(/[\p{L}\p{N}]+/gu)||[];
  const query=words(name), byUnit=new Map();
  for(const shop of shops){
@@ -55,7 +56,7 @@ function searchIngredient(name){
    return query.length && query.every(word=>tokens.includes(word));
  }));
  const line={unavailable,name,group:'Поиск по названию',qty,unit:unit||'kg',stats,step:qty};
- lineByName.set(name,line);
+ searchedLines.set(name,line);
  data.products.push(...offers);
  return line;
 }
@@ -89,7 +90,6 @@ function addIngredients(){
  message.textContent=duplicates.length?'Уже в списке: '+duplicates.join(', '):'';
  input.value='';showChips();input.focus();
 }
-el('ingredient-options').replaceChildren(...data.lines.map(l=>new Option(l.name)));
 el('create-basket').onclick=()=>{
  draft=[];showChips();titleInput.value='';input.value='';message.textContent='';
  editor.showModal();titleInput.focus();
