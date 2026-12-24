@@ -1,0 +1,42 @@
+<style>
+.smart-panel{margin:22px 0;padding:20px;background:#e8eee6;border:1px solid #cfd9d0;border-radius:12px}
+.comparison-controls{display:flex;align-items:stretch;flex-wrap:wrap;gap:14px clamp(24px,3vw,40px);margin:20px 0 12px}
+.comparison-controls .metric-control{margin:0;min-width:0;gap:2px;line-height:1.125}
+.comparison-controls .metric-control select{max-width:100%;flex:1;min-height:30px;padding-block:0}
+.comparison-mode{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.comparison-mode button{font:inherit;padding:12px 18px;border:1px solid #96aba1;border-radius:8px;background:white;color:var(--ink);cursor:pointer}
+.comparison-mode button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:white;font-weight:650}
+.smart-panel h2{font-size:1.55rem}.smart-query{display:flex;gap:8px;align-items:stretch}
+.smart-query input{flex:1;min-width:0;font:inherit;border:1px solid #96aba1;border-radius:6px;padding:12px;background:white}
+.smart-panel button{font:inherit;border:1px solid #96aba1;border-radius:6px;padding:9px 14px;background:white;color:var(--ink);cursor:pointer}
+.smart-panel button.primary{background:var(--green);color:white;border-color:var(--green)}
+.smart-panel button:disabled{opacity:.55;cursor:default}
+.smart-history{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;font-size:.85rem;max-height:calc(5em + 6px);overflow-y:auto;scroll-snap-type:y mandatory}
+.smart-history:empty{display:none}
+.smart-history button{height:2.5em;max-width:100%;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;scroll-snap-align:start}
+.smart-slot{display:grid;grid-template-columns:minmax(120px,1fr) minmax(160px,1.4fr);gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.smart-slot select{width:100%;min-width:0;height:2.75rem;font:inherit;border:1px solid #96aba1;border-radius:6px;padding:0 7px;background:white}
+.smart-slot label{overflow-wrap:anywhere}
+.smart-slot label{display:flex;align-items:center;gap:6px}.smart-slot input[type=checkbox]{accent-color:var(--green)}
+#smart-review{display:block;margin-top:12px}
+#smart-status:empty{display:none}
+#smart-progress{width:100%;height:8px;accent-color:var(--green)}
+#smart-mixed{background:#fffefa;border:1px solid var(--line);border-radius:8px;padding:15px;margin-top:15px}
+#smart-mixed h3{margin:0 0 8px}#smart-mixed ul{padding-left:20px;margin:8px 0}#smart-mixed li{margin:4px 0}
+@media(max-width:640px){.smart-slot{grid-template-columns:minmax(0,1fr)}.smart-query{flex-wrap:wrap}.smart-query input{flex-basis:100%}}
+</style>
+<div class="comparison-controls" id="comparison-controls">
+<div class="comparison-mode" role="group" aria-label="Режим сравнения">
+ <button type="button" id="mode-smart" aria-pressed="true" aria-controls="smart-panel">Умный поиск</button>
+ <button type="button" id="mode-predefined" aria-pressed="false" aria-controls="predefined-controls">Готовые корзины</button>
+</div>
+</div>
+<div class="smart-panel" id="smart-panel">
+  <h2 id="smart-heading">Что будем покупать или готовить?</h2>
+  <form id="smart-form" class="smart-query"><input id="smart-query" maxlength="500" required placeholder="Например, борщ с говядиной на 4 человека" aria-label="Запрос к локальной модели"><button class="primary" id="smart-submit">Подобрать продукты</button></form>
+  <div class="smart-history" id="smart-history" role="group" aria-label="Недавние запросы"></div>
+  <p id="smart-status" role="status">Введите продукты или название блюда. Разделяйте позиции запятой (,) или точкой с запятой (;).</p>
+  <progress id="smart-progress" aria-labelledby="smart-status" hidden></progress>
+  <div id="smart-plan" hidden><h3 id="smart-title"></h3><div id="smart-slots"></div><small id="smart-review">Цены пересчитываются на общую меру для всех выбранных магазинов.</small></div>
+  <div id="smart-mixed" hidden></div>
+</div>

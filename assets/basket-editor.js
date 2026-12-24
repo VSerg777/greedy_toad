@@ -45,7 +45,7 @@ function searchIngredient(name){
  const offers=[...byUnit.values()].sort((a,b)=>coverage(b)-coverage(a)||b.length-a.length)[0]||[];
  const unit=offers[0]?.unit;
  const sizes=shops.map(s=>offers.filter(p=>p.shop===s)).filter(g=>g.length).map(g=>Math.min(...g.map(p=>p.size)));
- const qty=!unit?null:(unit==='piece'||unit==='bag')?1:[.1,.2,.5,1].find(step=>step>=Math.max(...sizes))||1;
+ const qty=!unit?null:(unit==='piece'||unit==='bag')?1:[.1,.2,.5,.75,1].find(step=>step>=Math.max(...sizes))||1;
  const stats={};
  for(const shop of shops){
    const group=offers.filter(p=>p.shop===shop);
@@ -102,7 +102,7 @@ el('basket-form').onsubmit=event=>{
  if(input.value.trim()) addIngredients();
  const name=titleInput.value.trim();
  if(!name || !draft.length){message.textContent='Введите название и добавьте хотя бы один ингредиент.';return;}
- if([...builtInNames,...customBaskets.keys()].some(n=>normalized(n)===normalized(name))){
+ if([...builtInNames,...customBaskets.keys(),smartBasket.name].some(n=>normalized(n)===normalized(name))){
    message.textContent='Корзина с таким названием уже существует.';return;
  }
  const next=new Map(customBaskets).set(name,[...draft]);
