@@ -4,14 +4,16 @@ __pycache__/
 .DS_Store
 .env
 .env.*
+service_scripts/profiles/
 chrome_profile*/
 results_*/
 dist/
 logo.png
-product_*/
+product_lists/*
+!product_lists/merge_products.py
 assets/*
-!assets/logo.png
+!assets/greedy_toad_logo.png
 !assets/basket-editor.js
-grocery_dashboard.html
+service_scripts/*_state.json
 magnit*/
 
