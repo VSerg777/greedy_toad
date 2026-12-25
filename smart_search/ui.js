@@ -49,6 +49,7 @@ function setSmartLanguage(language){
  smartLanguage=language;
  const t=smartT();
  el('smart-heading').textContent=t.heading;
+ el('smart-only-text').textContent=smartLanguage==='en'?'Product names only · no model':'Только по названиям товаров · без модели';
  el('mode-predefined').textContent=smartLanguage==='en'?'Predefined baskets':'Готовые корзины';
  el('mode-smart').textContent=smartLanguage==='en'?'Smart search':'Умный поиск';
  el('smart-query').placeholder=t.placeholder;
@@ -59,20 +60,72 @@ function setSmartLanguage(language){
  renderSmartPreview();
  renderSmartMixed();
 }
+function initialSmartChoice(options){
+ if(!options[0].by_unit)return 0;
+ let best=0, coverage=-1, count=-1;
+ for(const [index,option] of options.entries()){
+   if(!option.by_unit)continue;
+   const offers=option.offers.filter(p=>shops.includes(p.shop));
+   const stores=new Set(offers.map(p=>p.shop)).size;
+   if(stores>coverage || (stores===coverage && offers.length>count)){
+     best=index;
+     coverage=stores;
+     count=offers.length;
+   }
+ }
+ return best;
+}
+function smartShortcuts(item,active){
+ const phrases={
+   'масло':['Сливочное масло','Подсолнечное масло','Оливковое масло','Для жарки'],
+   'молоко':['Молоко 1,5%','Молоко 2,5%','Молоко 3,2%','Молоко безлактозное'],
+   'куриные яйца':['Куриные яйца С0','Куриные яйца С1','Куриные яйца С2']
+ };
+ const key=({'milk':'молоко','oil and butter':'масло','яйца':'куриные яйца','eggs':'куриные яйца','chicken eggs':'куриные яйца'})[item.label.toLowerCase()]||item.label.toLowerCase();
+ return (phrases[key]||[]).map(name=>{
+   const index=item.options.findIndex((o,j)=>!o.specific&&o.name===name&&active[j].length);
+   if(index<0)return '';
+   const label=item.options[index].label;
+   return '<button type="button" data-choice="'+index+'" aria-pressed="'+(index===item.choice)+'">'+esc(label)+'</button>';
+ }).join('');
+}
+el('smart-slots').addEventListener('click',event=>{
+ const button=event.target.closest('button[data-choice]');
+ if(!button)return;
+ const select=button.closest('[data-slot]').querySelector('select');
+ select.value=button.dataset.choice;
+ select.dispatchEvent(new Event('change',{bubbles:true}));
+});
 function renderSmartPreview(){
  if(!smartDraft.length)return;
  el('smart-slots').innerHTML=smartDraft.map((item,i)=>{
+   const active=item.options.map(o=>o.offers.filter(p=>shops.includes(p.shop)));
+   if(!active[item.choice].length){
+      const first=active.findIndex(offers=>offers.length);
+      if(first>=0){
+        item.choice=first;
+        const saved=smartBasket.items?.find(row=>row.options===item.options);
+        if(saved)saved.choice=first;
+      }
+   }
    const optionMarkup=(o,j)=>{
-      const activeOffers=o.offers.filter(p=>shops.includes(p.shop));
+      const activeOffers=active[j];
+      if(!activeOffers.length)return '';
       const count=new Set(activeOffers.map(p=>p.shop)).size;
       const estimated=activeOffers.some(p=>p.estimated)?' *':'';
       return '<option value="'+j+'" '+(j===item.choice?'selected':'')+'>'+esc(o.label)+' · '+esc(smartAmount({unit:o.unit,qty:comparisonQuantity(o)}))+' · '+count+'/'+shops.length+estimated+'</option>';
    };
+   const total=active.reduce((count,offers,index)=>count+(item.options[index].specific?offers.length:0),0);
+   const countLabel=item.department?' · '+(smartLanguage==='en'?'Offers: ':'Предложений: ')+total:'';
    const typeOptions=item.options.map((o,j)=>o.specific?'':optionMarkup(o,j)).join('');
-   const productOptions=item.options.map((o,j)=>o.specific?optionMarkup(o,j):'').join('');
+   const suggestedOptions=item.options.map((o,j)=>o.suggested && active[j].length?optionMarkup(o,j):'').join('');
+   const productOptions=item.options.map((o,j)=>o.specific&&!o.suggested?optionMarkup(o,j):'').join('');
    const options=(typeOptions?'<optgroup label="'+(smartLanguage==='en'?'Product types · any brand':'Виды продуктов · любой производитель')+'">'+typeOptions+'</optgroup>':'')+
-     (productOptions?'<optgroup label="'+(smartLanguage==='en'?'Specific products':'Конкретные товары')+'">'+productOptions+'</optgroup>':'');
-   return '<div class="smart-slot" data-slot="'+i+'"><label><input type="checkbox" data-field="enabled" '+(item.enabled?'checked':'')+'><span>'+esc(item.label)+'</span></label><select data-field="choice" aria-label="'+esc(item.label)+'">'+options+'</select></div>';
+     (productOptions?'<optgroup label="'+(smartLanguage==='en'?'Specific products':'Конкретные товары')+'">'+productOptions+'</optgroup>':'')+
+     (suggestedOptions?'<optgroup label="'+(smartLanguage==='en'?'Additional catalog matches':'Дополнительно по запросу')+'">'+suggestedOptions+'</optgroup>':'');
+   if(!options)return '<div class="smart-slot"><span>'+esc(item.label)+'</span><span>'+(smartLanguage==='en'?'No offers in selected shops':'Нет предложений в выбранных магазинах')+'</span></div>';
+   const shortcuts=smartShortcuts(item,active);
+   return '<div class="smart-slot" data-slot="'+i+'"><label><input type="checkbox" data-field="enabled" '+(item.enabled?'checked':'')+'><span>'+esc(item.label+countLabel)+'</span></label><select data-field="choice" aria-label="'+esc(item.label)+'">'+options+'</select><div class="smart-shortcuts">'+shortcuts+'</div></div>';
  }).join('');
 }
 el('smart-slots').addEventListener('change',event=>{
@@ -103,50 +156,158 @@ function clearSmartResults(){
  el('smart-mixed').replaceChildren();
  if(smartBasket.active)refreshComparison();
 }
+let searchController;
+async function fetchSmartResult(query,phase,signal){
+ const response=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({query,phase}),signal});
+ const result=await response.json();
+ if(!response.ok)throw Error(result.error||response.status);
+ return result;
+}
+
+async function refineSmartResults(query,signal){
+ const en=smartLanguage==='en';
+ const message=el('smart-refinement');
+ message.textContent=en?'Checking alternative names locally…':'Локальная модель проверяет другие названия…';
+ try{
+   const result=await fetchSmartResult(query,'refine',signal);
+   if(signal.aborted)return;
+   let added=0;
+   for(const {index,options} of result.additions){
+     const item=smartDraft[index];
+     if(!item)continue;
+     // Keep the original array and indices used by the current basket.
+     const keys=new Set(item.options.flatMap(o=>o.offers.map(p=>p.shop+':'+p.row)));
+     for(const option of options){
+       const offers=option.offers.filter(p=>!keys.has(p.shop+':'+p.row));
+       if(!offers.length)continue;
+       for(const p of offers)keys.add(p.shop+':'+p.row);
+       item.options.push({...option,offers,suggested:true});
+       if(offers.some(p=>shops.includes(p.shop)))added++;
+     }
+   }
+   let addedItems=false;
+   for(const item of result.pending||[]){
+     if(smartDraft.some(existing=>existing.label===item.label))continue;
+     smartDraft.push({...item,enabled:true,choice:initialSmartChoice(item.options)});
+     addedItems=true;
+   }
+   if(addedItems||added)renderSmartPreview();
+   if(addedItems)applySmartBasket();
+   message.textContent=addedItems?
+     (en?'Additional items are in your basket. Uncheck any item to remove it.':'Дополнительные товары уже в корзине. Чтобы убрать товар из корзины, снимите галочку рядом с ним.'):
+     added?(en?'More matches in the dropdown: ':'Дополнительные варианты в списке: ')+added:'';
+ }catch(error){
+   if(signal.aborted)return;
+   message.textContent=en?'Refinement unavailable. Showing catalog matches.':'Уточнение недоступно. Показаны совпадения из каталога.';
+ }
+}
+
+function smartFeedback(result,query,onlyNames){
+ const en=smartLanguage==='en', hints=el('smart-hints');
+ hints.replaceChildren();
+ const missing=[...(result.unresolved||[]),...(onlyNames?result.pending||[]:[])];
+ if(missing.length){
+   const note=document.createElement('p');
+   note.textContent=(en?'No matching offer for: ':'Нет точных предложений: ')+missing.join(', ');
+   hints.append(note);
+ }
+ for(const correction of result.corrections||[]){
+   const button=document.createElement('button');
+   button.type='button';
+   button.textContent=(en?'Did you mean ':'Возможно, вы имели в виду «')+correction.replacement+(en?'?':'»?');
+   button.onclick=()=>{
+     el('smart-query').value=query.replace(correction.original,()=>correction.replacement);
+     requestSmartPlan();
+   };
+   hints.append(button);
+ }
+}
 async function requestSmartPlan(){
- if(smartBusy)return;
  const query=el('smart-query').value.trim();
  if(!query)return;
- smartBusy=true;el('smart-submit').disabled=true;
+ searchController?.abort();
+ searchController=new AbortController();
+ const {signal}=searchController;
+ smartBusy=true;
  try{
    clearSmartResults();
+   el('smart-hints').replaceChildren();
+   el('smart-refinement').textContent='';
    setSmartLanguage(/[а-яё]/i.test(query)?'ru':'en');
-   el('smart-status').textContent=smartT().busy;
+   el('smart-status').textContent=smartLanguage==='en'?'Searching the catalog…':'Ищем в каталоге…';
    el('smart-progress').hidden=false;
-   const response=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query})});
-   const result=await response.json();
-   if(!response.ok)throw Error(result.error||response.status);
+   const onlyNames=el('smart-names-only').checked;
+   let result=await fetchSmartResult(query,onlyNames?'titles':'catalog',signal);
+   if(signal.aborted)return;
    if(result.language && result.language!==smartLanguage)setSmartLanguage(result.language);
-   smartDraft=result.items.map(item=>({...item,enabled:true,choice:0}));
+   const fromCatalog=result.items.length>0;
+   smartFeedback(result,query,onlyNames);
+   if(!fromCatalog && (onlyNames || result.corrections?.length || result.unresolved?.length)){
+      el('smart-status').textContent=el('smart-hints').childElementCount?'':(smartLanguage==='en'?'No catalog matches.':'В каталоге совпадений нет.');
+      return;
+   }
+   if(!fromCatalog){
+     el('smart-status').textContent=smartT().busy;
+     result=await fetchSmartResult(query,'plan',signal);
+     if(signal.aborted)return;
+   }
+   smartDraft=result.items.map(item=>({...item,enabled:true,choice:initialSmartChoice(item.options)}));
    el('smart-title').textContent=result.title;
    el('smart-plan').hidden=false;
    renderSmartPreview();
    applySmartBasket();
    rememberSmartQuery(query);
+   if(fromCatalog && !onlyNames && (result.pending?.length || smartDraft.some(item=>!item.restricted))){
+     // Keep the basket interactive while the model checks other names.
+     smartBusy=false;
+     await refineSmartResults(query,signal);
+   }
  }catch(error){
-   el('smart-status').textContent=smartT().error+' — '+error.message;
+   if(!signal.aborted)el('smart-status').textContent=smartT().error+' — '+error.message;
  }finally{
-   smartBusy=false;
-   el('smart-submit').disabled=false;
-   el('smart-progress').hidden=true;
+   if(!signal.aborted){
+     smartBusy=false;
+     el('smart-submit').disabled=false;
+     el('smart-progress').hidden=true;
+   }
  }
 }
+el('smart-names-only').onchange=()=>{
+ if(el('smart-query').value.trim())requestSmartPlan();
+};
 el('smart-form').onsubmit=event=>{event.preventDefault();requestSmartPlan()};
 el('smart-history').onclick=event=>{
- if(event.target.tagName!=='BUTTON'||smartBusy)return;
+ if(event.target.tagName!=='BUTTON')return;
  el('smart-query').value=event.target.textContent;
  requestSmartPlan();
 };
 
 function comparisonQuantity(option){
- const sizes=option.offers.filter(offer=>shops.includes(offer.shop)).map(offer=>offer.size);
- if(!sizes.length)return 1;
- const largest=Math.max(...sizes);
+ const metric=el('metric').value;
+ let largest=0;
+ for(const shop of shops){
+   const rows=option.offers.filter(p=>p.shop===shop);
+   if(!rows.length)continue;
+   // Match the source packs displayed in the price cell, including tied rates.
+   let selected=rows;
+   if(metric==='low'||metric==='high'){
+     const target=cloudCost(rows.map(p=>({cost:p.rate})),metric);
+     selected=rows.filter(p=>p.rate===target);
+   }else if(metric==='median'){
+     rows.sort((a,b)=>a.rate-b.rate);
+     const mid=Math.floor(rows.length/2);
+     selected=rows.slice(Math.floor((rows.length-1)/2),mid+1);
+   }
+   for(const p of selected)largest=Math.max(largest,p.size);
+ }
+ if(!largest)return 1;
  if(option.unit!=='kg' && option.unit!=='L')return largest;
  // Round up to a shared measure, tolerating conversion noise such as 0.5000000001 kg.
- return [.1,.2,.5,.75,1].find(step=>largest<=step+1e-9) || Math.ceil(largest-1e-9);
+ return [.1,.2,.25,.5,.75,1].find(step=>largest<=step+1e-9) || Math.ceil(largest-1e-9);
 }
 function smartAmount(line){
+ if(line.unit==='pack')return smartLanguage==='en'?'1 pack · check size':'1 уп. · проверьте фасовку';
  if(smartLanguage==='ru')return amountLabel(line.qty,line.unit);
  if(line.qty<1 && ['kg','L'].includes(line.unit))return Math.round(line.qty*1000)+(line.unit==='L'?' ml':' g');
  return line.qty+' '+smartUnit(line.unit);

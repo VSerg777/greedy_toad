@@ -1,104 +1,21 @@
 import asyncio
 import json
 import os
-import sys
-import csv
 import re
+import sys
+from pathlib import Path
+
 from patchright.async_api import async_playwright
-import datetime
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if not __package__:
+    # Direct script execution only puts parsers/ on the import path.
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from service_scripts._parser_output import deduplicate_plu, log, log_summary, run_output, write_csv, write_json
 
 # ==========================================
-# 🏪 STORE LIST
-# ==========================================
-SHOPS = {
-    "Казань, Закиева ул., Здание 1": "https://chizhik.club/catalog/kazan-zakieva-1-42628--42628/",
-    "Казань, Сафиуллина ул., Дом 5": "https://chizhik.club/catalog/kazan-safiullina-5-42837--42837/",
-    "Казань, Айдарова ул., Здание 18А": "https://chizhik.club/catalog/kazan-aidarova-18a-32316--32316/",
-    "Казань, Лукина ул., Здание 11Д": "https://chizhik.club/catalog/kazan-lukina-11d-29632--29632/",
-    "Казань, Сабан ул., Дом 2Г": "https://chizhik.club/catalog/kazan-saban-19-35520--35520/",
-    "Казань, Четаева ул., Здание 62Б": "https://chizhik.club/catalog/kazan-chetaeva62b-29162--29162/",
-    "Казань, Волгоградская ул., Здание 8": "https://chizhik.club/catalog/kazan-volgogradskaia-8-42811--42811/",
-    "Казань, Бондаренко ул., Здание 26": "https://chizhik.club/catalog/kazan-bondarenko-26-43427--43427/",
-    "Казань, Беломорская ул., Дом 33": "https://chizhik.club/catalog/kazan-karagandinskaia-37349--37349/",
-    "Казань, Мира ул., Дом 7": "https://chizhik.club/catalog/kazan-mira-7-40918--40918/",
-    "Казань, Коммунаров ул., Дом 1/6": "https://chizhik.club/catalog/kazan-kommunarov-16-38933--38933/",
-    "Казань, Глазунова ул., Дом 6а": "https://chizhik.club/catalog/kazan-glazunova-6a-33161--33161/",
-    "Казань, Залесная ул., Дом 44": "https://chizhik.club/catalog/kazan-zalesnaia-44-43373--43373/",
-    "Казань, Ботаническая ул., Дом 9": "https://chizhik.club/catalog/kazan-botanicheskaia-9-42421--42421/",
-    "Казань, Адоратского ул., Дом 38": "https://chizhik.club/catalog/kazan-adoratskogo38-29363--29363/",
-    "Казань, Четаева ул., Дом 16, Корпус 2": "https://chizhik.club/catalog/kazan-chetaeva-16-40916--40916/",
-    "Казань, Фрунзе ул., Дом 17": "https://chizhik.club/catalog/kazan-frunze-17-34938--34938/",
-    "Казань, Серова ул., Дом 41А, Корпус 2": "https://chizhik.club/catalog/kazan-serova-41a-39117--39117/",
-    "Казань, Мира ул., Дом 59": "https://chizhik.club/catalog/kazan-mira-59-36698--36698/",
-    "Казань, Пушкина ул., Дом 19": "https://chizhik.club/catalog/kazan-pushkina-19-34469--34469/",
-    "Казань, Гудованцева ул., Здание 43Г": "https://chizhik.club/catalog/kazan-gudovantseva43g-29453--29453/",
-    "Казань, Аметьевская ул., Дом 72": "https://chizhik.club/catalog/kazan-ametevskaia-72-45770--45770/",
-    "Казань, Беломорская ул., Дом 69А": "https://chizhik.club/catalog/kazan-belomorskaia-69a-37229--37229/",
-    "Казань, Белинского ул., Здание 18": "https://chizhik.club/catalog/kazan-belinskogo18-29236--29236/",
-    "Казань, Спартаковская ул., Здание 84, Корпус 2": "https://chizhik.club/catalog/kazan-spartakovskaia-84-44951--44951/",
-    "Казань, Ярышлар ул., Дом 10, Корпус 2": "https://chizhik.club/catalog/kazan-iaryshlar-10-41797--41797/",
-    "Казань, Дементьева ул., Дом 72": "https://chizhik.club/catalog/kazan-dementeva-72-35606--35606/",
-    "Казань, Революционная ул., Дом 14": "https://chizhik.club/catalog/kazan-revoliutsionnaia14-37758--37758/",
-    "Казань, Краснококшайская ул., Дом 119": "https://chizhik.club/catalog/kazan-krasnokokshai-119-35024--35024/",
-    "Казань, Воровского ул., Дом 21": "https://chizhik.club/catalog/kazan-vorovskogo-21-43758--43758/",
-    "Казань, Мусина ул., Дом 61в": "https://chizhik.club/catalog/kazan-musina-61v-42424--42424/",
-    "Казань, Атнинская ул., Дом 1": "https://chizhik.club/catalog/kazan-atninskaia-1-44412--44412/",
-    "Казань, Гвардейская ул., Дом 48А": "https://chizhik.club/catalog/kazan-gvardeiskaia-48a-43151--43151/",
-    "Казань, Гаврилова ул., Дом 12А": "https://chizhik.club/catalog/kazan-gavrilova12a-29633--29633/",
-    "Казань, Мидхата Булатова ул., Дом 1А": "https://chizhik.club/catalog/kazan-bulatova-1a-34088--34088/",
-    "Габишево с., Яблоневая ул., Здание 1Д": "https://chizhik.club/catalog/gabishevo-iablonevaia-1g-38934--38934/",
-    "Казань, Юлиуса Фучика ул., Здание 92а": "https://chizhik.club/catalog/kazan-fuchika-92a-42229--42229/",
-    "Казань, Рашида Нежметдинова ул., Дом 1А": "https://chizhik.club/catalog/kazan-nezhmetdinova-1a-34676--34676/",
-    "Казань, Ноксинский Спуск ул., Дом 45": "https://chizhik.club/catalog/kazan-noksin-spusk-4-41312--41312/",
-    "Казань, Рихарда Зорге ул., Дом 77": "https://chizhik.club/catalog/kazan-rikharda-zorge-77-33439--33439/",
-    "Казань, Братьев Батталовых ул., Дом 20Б, Корпус 2": "https://chizhik.club/catalog/kazan-battalovykh-20b-45568--45568/",
-    "Казань, Зур Урам ул., Дом 1К, Корпус 2": "https://chizhik.club/catalog/kazan-zur-uram-1k2-29081--29081/",
-    "Казань, Салиха Батыева ул., Дом 2": "https://chizhik.club/catalog/kazan-salikha-batyeva-1-38918--38918/",
-    "Казань, Наиля Юсупова ул., Дом 5": "https://chizhik.club/catalog/kazan-nailia-iusupova5-29618--29618/",
-    "Казань, Виктора Сажинова ул., Здание 3А": "https://chizhik.club/catalog/kazan-sazhinova-3a-40867--40867/",
-    "Пестрецы с., Мелиораторов ул., Дом 40Б": "https://chizhik.club/catalog/pestretsy-melioratorov-35164--35164/",
-    "Казань, Аделя Кутуя ул., Дом 72": "https://chizhik.club/catalog/kazan-adelia-kutuia-72-45220--45220/",
-    "Казань, Маршала Чуйкова ул., Дом 4": "https://chizhik.club/catalog/kazan-marshchuikova-4-29889--29889/",
-    "Казань, Азата Аббасова ул., Дом 4": "https://chizhik.club/catalog/kazan-azata-abbasova-4-43468--43468/",
-    "Казань, Академика Павлова ул., Дом 29": "https://chizhik.club/catalog/kazan-akpavlova-29-44950--44950/",
-    "Казань, Рихарда Зорге ул., Дом 33": "https://chizhik.club/catalog/kazan-rikharda-zorge-33-38036--38036/",
-    "Казань, Галимджана Баруди ул., Дом 8": "https://chizhik.club/catalog/kazan-barudi-8-37747--37747/",
-    "Казань, Фатыха Амирхана ул., Дом 40А": "https://chizhik.club/catalog/kazan-fatykha-amirkhana-31003--31003/",
-    "Казань, Академика Глушко ул., Дом 9В": "https://chizhik.club/catalog/kazan-akademikglushko9v-31192--31192/",
-    "Казань, Юлиуса Фучика ул., Дом 55Б": "https://chizhik.club/catalog/kazan-fuchika-55b-40953--40953/",
-    "Казань, Рашида Вагапова ул., Дом 3": "https://chizhik.club/catalog/kazan-vagapova-3-41979--41979/",
-    "Казань, Маршала Чуйкова ул., Здание 54А": "https://chizhik.club/catalog/kazan-marshalchuikova54a-31173--31173/",
-    "Казань, Нурихана Фаттаха ул., Дом 21/1": "https://chizhik.club/catalog/kazan-nurikhfattakha211-29586--29586/",
-    "Казань, Мустая Карима ул., Дом 3": "https://chizhik.club/catalog/kazan-mustaia-karima-3-44378--44378/",
-    "Старое Шигалеево с., Камская ул., Здание 2": "https://chizhik.club/catalog/stshigaleevo-kamskaia-2-42292--42292/",
-    "Казань, Победы пр-кт, Дом 220Д": "https://chizhik.club/catalog/kazan-pobedy-220d-43436--43436/",
-    "Казань, Ямашева пр-кт, Здание 100г": "https://chizhik.club/catalog/kazan-iamasheva-100-42049--42049/",
-    "Казань, Победы пр-кт, Дом 50А": "https://chizhik.club/catalog/kazan-pobedy-50a-42192--42192/",
-    "Казань, Победы пр-кт, Дом 116, Корпус 2": "https://chizhik.club/catalog/kazan-pobedy-116-32352--32352/",
-    "Казань, Победы пр-кт, Дом 90Б": "https://chizhik.club/catalog/kazan-pobedy90b-29315--29315/",
-    "Казань, Победы пр-кт, Дом 147": "https://chizhik.club/catalog/kazan-pobedy-147-34089--34089/",
-    "Казань, Ямашева пр-кт, Дом 65а": "https://chizhik.club/catalog/kazan-iamasheva-65a-30403--30403/",
-    "Казань, Ямашева пр-кт, Дом 76": "https://chizhik.club/catalog/kazan-iamasheva-76-45825--45825/",
-    "Казань, Универсиады пр-кт, Дом 16": "https://chizhik.club/catalog/kazan-universiady-16-34016--34016/",
-    "Казань, Ибрагимова пр-кт, Дом 59": "https://chizhik.club/catalog/kazan-ibragimova-59-31995--31995/",
-    "Казань, Саид-Галеева ул., Дом 6": "https://chizhik.club/catalog/kazan-said-galeeva6-28992--28992/",
-    "Куюки д., Олимпийская ул., Здание 1": "https://chizhik.club/catalog/kuiuki-olimpiiskaia-1-35736--35736/",
-    "Казань, Центрально-Мариупольская ул., Дом 87": "https://chizhik.club/catalog/kazan-tsentr-mariup-87-42435--42435/",
-    "Высокая Гора с., Б.Красная ул., Здание 74Б": "https://chizhik.club/catalog/vysokaia-gora-bkrasnaia-35542--35542/",
-    "Высокая Гора с., Б.Красная ул., Здание 166": "https://chizhik.club/catalog/vysokaia-gora-bkrasn168-38843--38843/",
-    "Казань, 2-я Старо-Аракчинская ул., Дом 33А, Корпус 2": "https://chizhik.club/catalog/kazan-2iastarakchin-33a-29193--29193/",
-    "Высокая Гора с., Б.Красная ул., Здание 33": "https://chizhik.club/catalog/vysokaia-gora-bkrasn-33-42388--42388/",
-    "Высокая Гора с., Степная 1-я ул., Здание 1Г": "https://chizhik.club/catalog/vgora-1ia-stepnaia-1g-43198--43198/",
-    "Куюки д., 31-й Квартал ул., Здание 1В": "https://chizhik.club/catalog/kuiuki-kvartal-11-38844--38844/",
-    "Москва, Красный Казанец ул., Дом 1Б": "https://chizhik.club/catalog/moskva-krasn-kazanets-1b-39280--39280/",
-    "Казанцево д., Уфимская ул., Дом 14Б": "https://chizhik.club/catalog/kazantsevo-ufimskaia-1-43732--43732/",
-    "Бийск, Максима и Николая Казанцевых ул., Здание 58/1": "https://chizhik.club/catalog/biisk-kazantsevykh-58-40907--40907/",
-    "Набережные Челны, Казанский пр-кт, Здание 106": "https://chizhik.club/catalog/nabchelny-kazanskii-106-39300--39300/",
-    "Вышний Волочек, Казанский пр-кт, Дом 151а": "https://chizhik.club/catalog/vyshnvolochekkazansk151a-44538--44538/"
-}
-
-# ==========================================
-# 📦 CATEGORY LIST
+# 📦 СПИСОК КАТЕГОРИЙ
 # ==========================================
 CATEGORIES = {
     "Products of this week": "https://chizhik.club/catalog/tovary-etoy-nedeli--264C43027/",
@@ -136,26 +53,9 @@ FIELDNAMES = [
     "weight", "rating", "product_url", "in_stock"
 ]
 
-DEFAULT_SHOP = "Казань, Закиева ул., Здание 1"
-SELECTED_SHOP = (
-    sys.argv[1] if len(sys.argv) > 1
-    else os.getenv("CHIZHIK_SHOP", DEFAULT_SHOP)
-)
-
-if SELECTED_SHOP not in SHOPS:
-    print(f"❌ Магазин '{SELECTED_SHOP}' не найден в SHOPS.")
-    print("Доступные магазины:")
-    for k in SHOPS:
-        print(f"  - {k}")
-    sys.exit(1)
-
-log_messages = []
-
-
-def log(msg):
-    print(msg)
-    log_messages.append(msg)
-
+COMBINED_RESULTS = PROJECT_ROOT / "product_lists" / "CHIZHIK_ALL_PRODUCTS.csv"
+STATE_JSON = PROJECT_ROOT / "service_scripts" / "chizhik_state.json"
+RESULTS_DIR = PROJECT_ROOT / "product_lists" / "results_chizhik"
 
 def clean_weight(value):
     if not value:
@@ -167,9 +67,7 @@ def clean_weight(value):
     ).strip()
     return cleaned or None
 
-
 PRODUCT_URL_RE = re.compile(r"^https?://chizhik\.club/product/[^/]+--\d+/?$")
-
 
 def is_valid_product_url(url: str) -> bool:
     if not url:
@@ -177,12 +75,7 @@ def is_valid_product_url(url: str) -> bool:
     path = url.split("?")[0].split("#")[0]
     return bool(PRODUCT_URL_RE.match(path))
 
-
-# ==========================================
-# 🔗 URL FROM THE API — direct field OR slug
-# ==========================================
 def build_product_url(data):
-    # 1. Direct URL fields
     for key in ("url", "link", "product_url", "seo_url", "href", "path", "uri", "permalink"):
         val = data.get(key)
         if not val or not isinstance(val, str):
@@ -199,7 +92,6 @@ def build_product_url(data):
         if is_valid_product_url(abs_url):
             return abs_url
 
-    # 2. Slug fields: build /product/{slug}--{plu}/
     plu = data.get("plu")
     if plu is not None:
         for slug_key in ("slug", "seo_slug", "alias", "product_slug",
@@ -213,10 +105,6 @@ def build_product_url(data):
                         return candidate
     return None
 
-
-# ==========================================
-# 🔞 DISMISS THE AGE CONFIRMATION DIALOG
-# ==========================================
 async def try_dismiss_age_gate(page):
     selectors = [
         'button:has-text("Мне 18")',
@@ -240,10 +128,6 @@ async def try_dismiss_age_gate(page):
             continue
     return False
 
-
-# ==========================================
-# 🔗 COLLECT URLs FROM THE DOM
-# ==========================================
 async def scrape_product_urls_from_dom(page):
     return await page.evaluate(r"""
         () => {
@@ -289,10 +173,6 @@ async def scrape_product_urls_from_dom(page):
         }
     """)
 
-
-# ==========================================
-# 🖱️ CLICK EVERY SHOW MORE BUTTON, INCLUDING THOSE AFTER THE FIRST
-# ==========================================
 LOAD_MORE_SELECTORS = [
     'button:has-text("Показать ещё")',
     'button:has-text("Показать еще")',
@@ -310,9 +190,7 @@ LOAD_MORE_SELECTORS = [
     '[data-qa*="pagination-next"]',
 ]
 
-
 async def click_all_load_more(page):
-    """Кликает ВСЕ видимые кнопки «Показать ещё». Возвращает число кликов."""
     total = 0
     for sel in LOAD_MORE_SELECTORS:
         try:
@@ -335,16 +213,11 @@ async def click_all_load_more(page):
             continue
     return total
 
-
-# ==========================================
-# 🌀 SCROLL, COLLECT URLs, AND CLICK EVERY SHOW MORE BUTTON
-# ==========================================
 async def load_and_scrape_products(page, global_url_map, max_rounds=60):
     prev_dom_count = -1
     stable_rounds = 0
 
-    for _ in range(max_rounds):
-        # 1. Collect URLs from the current DOM
+    for round_number in range(1, max_rounds + 1):
         try:
             dom_urls = await scrape_product_urls_from_dom(page)
         except Exception:
@@ -356,15 +229,14 @@ async def load_and_scrape_products(page, global_url_map, max_rounds=60):
                 global_url_map[plu] = url
                 new_this_round += 1
 
-        # 2. Age confirmation dialog
         await try_dismiss_age_gate(page)
 
-        # 3. Number of product cards
         try:
             dom_count = await page.locator('[data-qa^="product-card-"]').count()
         except Exception:
             dom_count = prev_dom_count
 
+        log(f"  📄 Раунд {round_number}/{max_rounds}: карточек на странице {dom_count}, новых URL {new_this_round}")
         if new_this_round == 0 and dom_count == prev_dom_count:
             stable_rounds += 1
             if stable_rounds >= 4:
@@ -373,14 +245,12 @@ async def load_and_scrape_products(page, global_url_map, max_rounds=60):
             stable_rounds = 0
         prev_dom_count = dom_count
 
-        # 4. Scroll down
         try:
             await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
             await page.wait_for_timeout(1200)
         except Exception:
             pass
 
-        # 5. CLICK EVERY SHOW MORE BUTTON on the page
         clicked = await click_all_load_more(page)
         if clicked:
             try:
@@ -389,17 +259,12 @@ async def load_and_scrape_products(page, global_url_map, max_rounds=60):
             except Exception:
                 pass
 
-    # Final URL collection
     try:
         for plu, url in (await scrape_product_urls_from_dom(page)).items():
             global_url_map.setdefault(plu, url)
     except Exception:
         pass
 
-
-# ==========================================
-# 🔍 FALLBACK: fetch /product/{plu}/ and capture the redirect
-# ==========================================
 async def resolve_missing_via_fetch(page, missing_plus, batch_size=30):
     if not missing_plus:
         return {}
@@ -455,7 +320,6 @@ async def resolve_missing_via_fetch(page, missing_plus, batch_size=30):
 
     return resolved
 
-
 def extract_products(data, parent_name=""):
     items = []
     if isinstance(data, dict):
@@ -482,7 +346,6 @@ def extract_products(data, parent_name=""):
             items.extend(extract_products(item, parent_name))
     return items
 
-
 def _find_product_raws(node, out=None, limit=20):
     if out is None:
         out = []
@@ -505,24 +368,66 @@ def _find_product_raws(node, out=None, limit=20):
                 return out
     return out
 
-
 async def main():
-    safe_shop = re.sub(r"[^\w\-]+", "_", SELECTED_SHOP).strip("_")
-    output_dir = f"results_chizhik/{safe_shop}"
-    os.makedirs(output_dir, exist_ok=True)
-
-    log(f"🏬 Имя папки результатов (магазин): {SELECTED_SHOP}")
-    log(f"📂 Папка результатов: {output_dir}")
+    log(f"📦 Загружено категорий: {len(CATEGORIES)}")
+    log("🌐 Запускаем браузер...")
 
     all_categories_data = {}
     global_url_map = {}
     sample_dumped = {"done": False}
 
     async with async_playwright() as p:
-        browser = await p.chromium.launch(channel="chrome", headless=False)
-        page = await browser.new_page()
+        context = await p.chromium.launch_persistent_context(
+            user_data_dir=PROJECT_ROOT / "service_scripts" / "profiles" / "chrome_profile_chizhik",
+            channel="chrome",
+            headless=False,
+            viewport={"width": 1440, "height": 900},
+        )
 
-        captured_products = {}
+        page = context.pages[0] if context.pages else await context.new_page()
+
+        # === ЗАГРУЗКА СЕССИИ (COOKIES + LOCALSTORAGE) ===
+        if os.path.exists(STATE_JSON):
+            log("♻️ Загружаем сохраненную сессию из chizhik_state.json...")
+            with open(STATE_JSON, "r", encoding="utf-8") as f:
+                state = json.load(f)
+            
+            # 1. Восстанавливаем cookie
+            if state.get("cookies"):
+                await context.add_cookies(state["cookies"])
+                log(f"✅ Восстановлено {len(state['cookies'])} cookie.")
+
+            # 2. Восстанавливаем localStorage
+            origins = state.get("origins", [])
+            ls_items = []
+            for origin in origins:
+                if origin.get("origin") == "https://chizhik.club":
+                    ls_items = origin.get("localStorage", [])
+                    break
+            
+            if ls_items:
+                log("🌐 Открываем сайт для применения localStorage...")
+                await page.goto("https://chizhik.club/", wait_until="domcontentloaded")
+                await page.wait_for_timeout(1000)
+                
+                # Впрыскиваем данные (жестко)
+                js_ls_data = {item["name"]: item["value"] for item in ls_items}
+                await page.evaluate(f"""
+                    () => {{
+                        const data = {json.dumps(js_ls_data)};
+                        for (const key in data) {{
+                            window.localStorage.setItem(key, data[key]);
+                        }}
+                    }}
+                """)
+                log("🔄 Перезагружаем страницу, чтобы сайт применил магазин...")
+                await page.reload(wait_until="domcontentloaded")
+                await page.wait_for_timeout(3000)
+                log("✅ localStorage успешно применен.")
+        else:
+            log("⚠️ Файл chizhik_state.json не найден. Запустите скрипт сохранения.")
+
+        captured_products = []
         current_cat_name = ""
 
         async def handle_response(response):
@@ -531,14 +436,12 @@ async def main():
                     data = await response.json()
                     found = extract_products(data, parent_name=current_cat_name)
                     if found:
-                        for item in found:
-                            captured_products[item["plu"]] = item
+                        captured_products.extend(found)
                         if not sample_dumped["done"]:
                             raws = _find_product_raws(data, limit=20)
                             if raws:
                                 try:
-                                    with open(f"{output_dir}/_sample_products_api.json", "w", encoding="utf-8") as f:
-                                        json.dump(raws, f, ensure_ascii=False, indent=2)
+                                    write_json(RESULTS_DIR / "_sample_products_api.json", raws)
                                     sample_dumped["done"] = True
                                     keys = sorted(raws[0].keys())
                                     log(f"   📝 Дамп 20 товаров API → _sample_products_api.json")
@@ -550,18 +453,9 @@ async def main():
 
         page.on("response", handle_response)
 
-        # === MANUAL STORE SELECTION ===
-        log("\n🏪 Открываю сайт. У вас есть 20 секунд, чтобы выбрать магазин в браузере.")
-        await page.goto("https://chizhik.club/", wait_until="domcontentloaded")
-        for remaining in range(60, 0, -1):
-            log(f"   ⏳ Осталось: {remaining:>2} сек")
-            await page.wait_for_timeout(1000)
-        log("✅ Время вышло. Продолжаю парсинг.")
-        await try_dismiss_age_gate(page)
-
         # === CATEGORY SCRAPING ===
-        for cat_name, url in CATEGORIES.items():
-            log(f"\n--- Обработка категории: {cat_name} ---")
+        for index, (cat_name, url) in enumerate(CATEGORIES.items(), 1):
+            log(f"--- Категория {index}/{len(CATEGORIES)}: {cat_name} ---")
             current_cat_name = cat_name
             captured_products.clear()
 
@@ -585,10 +479,9 @@ async def main():
                     next_data = json.loads(next_data_str)
                     found = extract_products(next_data, parent_name=cat_name)
                     if found:
-                        for item in found:
-                            captured_products[item["plu"]] = item
+                        captured_products.extend(found)
 
-                final_products = list(captured_products.values())
+                final_products = list(captured_products)
                 matched_here = 0
                 for p in final_products:
                     plu_key = str(p["plu"]) if p.get("plu") is not None else None
@@ -608,7 +501,9 @@ async def main():
         # ==========================================
         missing_plus = set()
         for products in all_categories_data.values():
-            for p in products:
+            # Keep the original URL-resolution requests based on the latest observation
+            # per PLU. All observations still reach the final export.
+            for p in {item["plu"]: item for item in products}.values():
                 plu_key = str(p["plu"]) if p.get("plu") is not None else None
                 if plu_key and not p.get("product_url") and plu_key not in global_url_map:
                     missing_plus.add(plu_key)
@@ -622,7 +517,7 @@ async def main():
             else:
                 log(f"   ⚠️ fetch не помог — 0 разрешено")
 
-        await browser.close()
+        await context.close()
 
     # Apply the global URL map
     log("\n🌍 Применяю глобальную карту URL...")
@@ -637,69 +532,45 @@ async def main():
                 p["product_url"] = None
     log(f"✨ Дозаполнено: {globally_filled}")
 
+    save_all_products(all_categories_data, global_url_map)
+
+
+def save_all_products(all_categories_data, global_url_map):
     # Save individual files
     log("\n💾 Сохранение индивидуальных файлов...")
     for cat_name, products in all_categories_data.items():
         safe_filename = re.sub(r"[^\w\-]+", "_", cat_name).strip("_")
-        with open(f"{output_dir}/{safe_filename}.json", "w", encoding="utf-8") as f:
-            json.dump(products, f, ensure_ascii=False, indent=2)
-        with open(f"{output_dir}/{safe_filename}.csv", "w", encoding="utf-8-sig", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
-            writer.writeheader()
-            writer.writerows(products)
+        write_json(RESULTS_DIR / f"{safe_filename}.json", products)
+        write_csv(RESULTS_DIR / f"{safe_filename}.csv", FIELDNAMES, products)
+        log(f"  💾 Сохранено: {safe_filename}.json / {safe_filename}.csv ({len(products)} строк)")
 
     # Remove duplicates
     log("\n🧹 Очистка дубликатов...")
-    VIRTUAL_CATS = {"Main catalog", "Products of previous week", "Products of this week"}
-    real_category_plus = set()
-    for cat_name, products in all_categories_data.items():
-        if cat_name not in VIRTUAL_CATS:
-            for p in products:
-                real_category_plus.add(p["plu"])
-
+    virtual_categories = {"Main catalog", "Products of previous week", "Products of this week"}
+    total_before = sum(len(rows) for rows in all_categories_data.values())
+    all_products_flat = deduplicate_plu(all_categories_data, virtual_categories=virtual_categories,
+                                       prefer_latest=True)
     cleaned_data = {}
-    removed_count = 0
-    for cat_name, products in all_categories_data.items():
-        seen_plus = set()
-        cleaned_products = []
-        for p in products:
-            plu = p["plu"]
-            if cat_name in VIRTUAL_CATS and plu in real_category_plus:
-                removed_count += 1
-                continue
-            if plu not in seen_plus:
-                seen_plus.add(plu)
-                cleaned_products.append(p)
-        if cleaned_products:
-            cleaned_data[cat_name] = cleaned_products
-    log(f"✨ Удалено из виртуальных: {removed_count}")
+    for product in all_products_flat:
+        primary_category = product["parent_category"].split(" | ", 1)[0]
+        cleaned_data.setdefault(primary_category, []).append(product)
 
     # Combined files
-    all_products_flat = []
-    for cat_name, products in cleaned_data.items():
-        all_products_flat.extend(products)
-
-    with open(f"{output_dir}/ALL_CATEGORIES.json", "w", encoding="utf-8") as f:
-        json.dump(cleaned_data, f, ensure_ascii=False, indent=2)
-    with open(f"{output_dir}/ALL_CATEGORIES.csv", "w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
-        writer.writeheader()
-        writer.writerows(all_products_flat)
+    write_json(RESULTS_DIR / "CHIZHIK_ALL_PRODUCTS.json", cleaned_data)
+    write_csv(RESULTS_DIR / COMBINED_RESULTS.name, FIELDNAMES, all_products_flat)
 
     # Separate file for products without a link
     without_list = [x for x in all_products_flat if not x.get("product_url")]
-    with open(f"{output_dir}/_missing_urls.csv", "w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
-        writer.writeheader()
-        writer.writerows(without_list)
+    write_csv(RESULTS_DIR / "_missing_urls.csv", FIELDNAMES, without_list)
 
     total = len(all_products_flat)
     with_url = total - len(without_list)
 
-    log(f"\n🎉 Готово! Всего товаров: {total}")
+    log_summary(len(all_categories_data), total_before, total, COMBINED_RESULTS)
+    log(f"  Размер глобальной карты: {len(global_url_map)}")
     log(f"🔗 Со ссылкой: {with_url}")
     log(f"⚠️ Без ссылки: {len(without_list)}")
-    log(f"📝 Список без ссылки → {output_dir}/_missing_urls.csv")
+    log(f"📝 Список без ссылки → {RESULTS_DIR}/_missing_urls.csv")
 
     if without_list:
         log("\n📊 Без ссылки по категориям:")
@@ -712,17 +583,6 @@ async def main():
         for missing, cat_total, cat_name in stats:
             log(f"   • {cat_name}: {missing}/{cat_total}")
 
-    summary_path = f"{output_dir}/_run_summary.txt"
-    with open(summary_path, "w", encoding="utf-8") as f:
-        f.write("Отчет о выполнении парсера Чижик\n")
-        f.write(f"Магазин: {SELECTED_SHOP}\n")
-        f.write(f"Дата: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
-        f.write(f"Всего: {total} | Со ссылкой: {with_url} | Без ссылки: {len(without_list)}\n")
-        f.write(f"Размер глобальной карты: {len(global_url_map)}\n")
-        f.write("=" * 50 + "\n")
-        for msg in log_messages:
-            f.write(msg + "\n")
-
-
 if __name__ == "__main__":
-    asyncio.run(main())
+    with run_output("Чижик", RESULTS_DIR, COMBINED_RESULTS, FIELDNAMES):
+        asyncio.run(main())

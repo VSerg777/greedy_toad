@@ -1,7 +1,12 @@
 import asyncio
 import json
 import re
+from pathlib import Path
 from patchright.async_api import async_playwright
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
 
 def translit(text):
     trans = {'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'yo','ж':'zh','з':'z','и':'i','й':'y',
@@ -13,7 +18,7 @@ def translit(text):
 async def main():
     async with async_playwright() as p:
         context = await p.chromium.launch_persistent_context(
-            user_data_dir="./chrome_profile_5ka",
+            user_data_dir=PROJECT_ROOT / "service_scripts" / "profiles" / "chrome_profile_5ka",
             channel="chrome",
             headless=False,
             viewport={"width": 1440, "height": 900}
@@ -64,7 +69,7 @@ async def main():
             device_id = "web-1234567890"
             print("⚠️ x-device-id не найден, используем fallback.")
         else:
-            print(f"✅ Используется x-device-id: {device_id}")
+            print("Идентификатор устройства получен.")
 
         print("🚀 Запрашиваем дерево категорий через API...")
         

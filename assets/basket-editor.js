@@ -1,4 +1,4 @@
-// The generator embeds this script and the searchable catalog in the standalone HTML.
+// The dashboard embeds this script and the search index when loading the catalog.
 const basketStore = 'greedy-toad.baskets.v1';
 const builtInNames = Object.keys(data.baskets);
 const normalized = text => text.trim().toLocaleLowerCase('ru').replaceAll('ё','е').replace(/\s+/g,' ');

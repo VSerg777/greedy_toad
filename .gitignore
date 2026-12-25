@@ -16,4 +16,4 @@ assets/*
 !assets/basket-editor.js
 service_scripts/*_state.json
 magnit*/
-
+!assets/catalog-chart.js

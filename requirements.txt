@@ -2,3 +2,4 @@ beautifulsoup4
 patchright
 selenium
 lingua-language-detector>=2,<3
+requests

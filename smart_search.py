@@ -1,10 +1,10 @@
-"""Generate an offline shopping-intent demo with the latest grocery catalogs."""
+"""Generate an offline shopping-intent page with the latest grocery catalogs."""
 import csv
 import json
 import math
 from pathlib import Path
 
-from compare_groceries import FILES, SHOPS, catalog_offer, price_and_basis
+from service_scripts.grocery_catalog import FILES, SHOPS, catalog_offer, price_and_basis
 
 ROOT = Path(__file__).resolve().parent
 
@@ -146,6 +146,6 @@ search();renderBasket();
 
 if __name__ == '__main__':
     data = json.dumps(load_offers(), ensure_ascii=False, allow_nan=False).replace('<', r'\u003c')
-    output = ROOT / 'smart_search_demo.html'
+    output = ROOT / 'smart_search.html'
     output.write_text(HTML.replace('__DATA__', data), encoding='utf-8')
     print(output)

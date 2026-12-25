@@ -1,12 +1,16 @@
 import asyncio
 import json
 import os
+from pathlib import Path
 from patchright.async_api import async_playwright
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
 
 async def main():
     async with async_playwright() as p:
         context = await p.chromium.launch_persistent_context(
-            user_data_dir="./chrome_profile_chizhik",
+            user_data_dir=PROJECT_ROOT / "service_scripts" / "profiles" / "chrome_profile_chizhik",
             channel="chrome",
             headless=False,
             viewport={"width": 1440, "height": 900},
@@ -64,7 +68,7 @@ async def main():
             print(f"\n🔍 Текущий DeliveryPanelStore (сырой): {ls_data[:200]}...")
 
         print("\n💾 Сохраняем сессию в chizhik_state.json...")
-        await context.storage_state(path="chizhik_state.json")
+        await context.storage_state(path=PROJECT_ROOT / "service_scripts" / "chizhik_state.json")
         print("✅ Готово! Теперь можно запускать основной парсер.")
         
         await context.close()

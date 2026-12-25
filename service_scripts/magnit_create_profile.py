@@ -52,15 +52,9 @@ def main():
         code, shop_type = detect_shop(driver)
         if not (code and shop_type):
             print("⚠️ Не удалось определить shopCode / shopType.")
-            print(f"   URL: {driver.current_url}")
-            print("   cookies:", [(c["name"], c["value"]) for c in driver.get_cookies()])
             raise SystemExit(1)
 
         print(f"✅ Магазин выбран: shopCode={code}, shopType={shop_type}")
-
-        mg = _normalize((driver.get_cookie("mg_search_pickups") or {}).get("value", ""))
-        if mg:
-            print(f"   mg_search_pickups (raw): {mg[:200]}{'…' if len(mg) > 200 else ''}")
 
         state = {
             "shopCode": code,
@@ -70,7 +64,7 @@ def main():
         }
         STATE_PATH.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"💾 Сессия сохранена в {STATE_PATH}")
-        print("✅ Теперь можно запускать основной парсер (magnit_shop_sraper.py).")
+        print("✅ Теперь можно запускать основной парсер (parsers/magnit_shop_sraper.py).")
 
 
 if __name__ == "__main__":

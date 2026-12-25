@@ -1,4 +1,4 @@
-"""Run the three store scrapers sequentially or in parallel."""
+"""Run the four store scrapers sequentially or in parallel."""
 
 import argparse
 import subprocess
@@ -6,11 +6,13 @@ import sys
 from pathlib import Path
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PARSER_DIR = PROJECT_ROOT / 'parsers'
 PARSERS = (
-    'chizhik_shop_scraper_Rev2.py',
-    'magnit_shop_sraper_Rev2.py',
-    '5ka_shop_scraper_Rev2.py',
+    'chizhik_shop_scraper.py',
+    'magnit_shop_sraper.py',
+    '5ka_shop_scraper.py',
+    'lenta_shop_scraper.py'
 )
 
 
@@ -18,7 +20,7 @@ def run_parallel():
     processes = {}
     try:
         for filename in PARSERS:
-            script = PROJECT_ROOT / 'parsers_Rev2' / filename
+            script = PARSER_DIR / filename
             print(f'Starting {filename}', flush=True)
             processes[filename] = subprocess.Popen([sys.executable, '-u', str(script)], cwd=PROJECT_ROOT)
 
@@ -43,12 +45,16 @@ def run_parallel():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--parallel', action='store_true', help='Launch all three scrapers at once.')
-    if parser.parse_args().parallel:
+    parser.add_argument('--parallel', action='store_true', help='Launch all four scrapers at once.')
+    args = parser.parse_args()
+    missing = [name for name in PARSERS if not (PARSER_DIR / name).is_file()]
+    if missing:
+        parser.error(f"Missing files in {PARSER_DIR}: {', '.join(missing)}")
+    if args.parallel:
         return run_parallel()
 
     for index, filename in enumerate(PARSERS, start=1):
-        script = PROJECT_ROOT / 'parsers_Rev2' / filename
+        script = PARSER_DIR / filename
         print(f'[{index}/{len(PARSERS)}] Starting {filename}', flush=True)
         result = subprocess.run([sys.executable, '-u', str(script)], cwd=PROJECT_ROOT)
         if result.returncode:

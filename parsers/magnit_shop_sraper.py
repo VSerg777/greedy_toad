@@ -1,20 +1,27 @@
 """Export displayed Magnit category cards for one shop using Chrome."""
 import argparse
 import csv
+import json
 import re
 import sys
 import time
-from datetime import datetime
 from pathlib import Path
-from tempfile import NamedTemporaryFile
-from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit, urlunsplit, urljoin
+from urllib.parse import parse_qs, parse_qsl, unquote, urlencode, urlsplit, urlunsplit, urljoin
 
 from bs4 import BeautifulSoup
 from selenium import webdriver
 from selenium.common.exceptions import TimeoutException, WebDriverException
 from selenium.webdriver.support.ui import WebDriverWait
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if not __package__:
+    # Direct script execution only puts parsers/ on the import path.
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from service_scripts._parser_output import log, log_summary, prefer_observation, product_key, run_output, write_csv
+
 DEFAULT_CATALOG_URL = "https://magnit.ru/categories?shopCode=167443&shopType=1"
+STATE_PATH = PROJECT_ROOT / "service_scripts" / "magnit_state.json"
 
 
 ROOT = "https://magnit.ru/categories"
@@ -25,7 +32,47 @@ OUT = re.compile(r"нет в наличии|нет в продаже|закон�
 IN = re.compile(r"в корзину|в наличии", re.I)
 FIELDS = ("category", "name", "price_rub", "weight_or_volume", "stock_status")
 CATEGORY_ID = re.compile(r"/catalog/(\d+)(?:-[^/]*)?/?$")
+SHOP_CODE_RE = re.compile(r"^[0-9]+$")
+SHOP_TYPE_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
+COMBINED_RESULTS = PROJECT_ROOT / "product_lists" / "Magnit_ALL_PRODUCTS.csv"
+RESULTS_DIR = PROJECT_ROOT / "product_lists" / "results_magnit"
+
+# ---------- state helpers ----------
+
+def _normalize(value):
+    """Decode URL-encoding and strip quotes that Magnit sometimes wraps around values."""
+    return unquote(value or "").strip().strip('"')
+
+
+def load_state():
+    if not STATE_PATH.exists():
+        return None
+    try:
+        return json.loads(STATE_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def apply_cookies(driver, cookies):
+    """Delete current cookies and install the saved ones. Best-effort."""
+    driver.delete_all_cookies()
+    for c in cookies:
+        try:
+            driver.add_cookie(c)
+        except Exception:
+            try:
+                driver.add_cookie({
+                    "name": c["name"],
+                    "value": c["value"],
+                    "domain": c.get("domain"),
+                    "path": c.get("path", "/"),
+                })
+            except Exception:
+                pass
+
+
+# ---------- parsing helpers ----------
 
 def clean(text):
     return " ".join(text.split())
@@ -88,7 +135,6 @@ UNIT_PRICE_BASIS = re.compile(r"₽\s*(?:[·•/]|за)\s*" + SIZE.pattern, re.I
 def listing_fields(text, name):
     row = fields(text, name)
     if not row["weight_or_volume"]:
-        # A card can show both the sold quantity and a comparison price per kg.
         sizes = SIZE.findall(UNIT_PRICE_BASIS.sub("", text))
         row["weight_or_volume"] = sizes[-1] if sizes else ""
     return row
@@ -99,11 +145,13 @@ def catalog_shop(url):
     if (parts.scheme, parts.netloc, parts.path.rstrip("/")) != ("https", "magnit.ru", "/categories"):
         raise ValueError("Expected an https://magnit.ru/categories catalog URL")
     query = parse_qs(parts.query, keep_blank_values=True)
-    for key in ("shopCode", "shopType"):
-        values = query.get(key, [])
-        if len(values) != 1 or not re.fullmatch("[0-9]+", values[0]):
-            raise ValueError(f"Catalog URL must include one numeric {key}")
-    return query["shopCode"][0], query["shopType"][0]
+    code_vals = query.get("shopCode", [])
+    type_vals = query.get("shopType", [])
+    if len(code_vals) != 1 or not SHOP_CODE_RE.match(code_vals[0]):
+        raise ValueError("Catalog URL must include one numeric shopCode")
+    if len(type_vals) != 1 or not SHOP_TYPE_RE.match(type_vals[0]):
+        raise ValueError("Catalog URL must include one shopType (digits or a word like 'express')")
+    return code_vals[0], type_vals[0]
 
 
 def shop_url(url, code, shop_type):
@@ -179,7 +227,6 @@ def extract_card(card):
     body = card["body"]
     lines = [line.strip() for line in body.splitlines() if line.strip()]
     titles = [value.strip() for value in card["names"] if is_title(value.strip())]
-    # Prefer a title or image description that also occurs in the rendered card.
     name = next((title for title in titles if title in lines), "")
     if not name:
         name = next(iter(titles), "")
@@ -195,7 +242,6 @@ def extract_card(card):
 
 
 def snapshot(driver, previous=None):
-    # Wait for a stable rendered list, including after an asynchronous “show more”.
     last = None
     since = 0
 
@@ -243,7 +289,7 @@ def page_links(data, url):
     return pages
 
 
-def batches(driver, selected_url, shop, report=print):
+def batches(driver, selected_url, shop, report=log):
     processed = 0
     path = urlsplit(selected_url).path.rstrip("/")
     if path == "/categories":
@@ -260,9 +306,11 @@ def batches(driver, selected_url, shop, report=print):
         catalog = {path: ()}
     else:
         raise ValueError(f"Open a Magnit catalog or category during the selection pause: {selected_url}")
-    for path, category in catalog.items():
+    report(f"📦 Загружено категорий: {len(catalog)}")
+    for index, (path, category) in enumerate(catalog.items(), 1):
         if excluded_category(category):
             continue
+        report(f"--- Категория {index}/{len(catalog)}: {' / '.join(category) or path} ---")
         category_rows = []
         target = urljoin(selected_url, path) if category else selected_url
         number = int(parse_qs(urlsplit(target).query).get("page", ["1"])[0])
@@ -357,30 +405,16 @@ def batches(driver, selected_url, shop, report=print):
             yield path, category, category_rows
 
 
-def write_csv(path, fields, rows):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(dir=path.parent, delete=False, mode="w",
-                            newline="", encoding="utf-8-sig") as stream:
-        temp = Path(stream.name)
-        try:
-            writer = csv.DictWriter(stream, fieldnames=fields)
-            writer.writeheader()
-            writer.writerows(rows)
-            stream.close()
-            temp.replace(path)
-        finally:
-            temp.unlink(missing_ok=True)
-
-
 def export_categories(batches, directory, extra_output=None, *, columns=FIELDS):
     directory.mkdir(parents=True, exist_ok=True)
     files = []
-    used_names = {"all_products"}
+    used_names = {"all_products", COMBINED_RESULTS.stem.casefold()}
     for path, category, rows in batches:
         stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "-", category[-1]).strip(" .") or "Категория"
         name = stem
         if name.casefold() in used_names:
-            category_id = CATEGORY_ID.fullmatch(path)[1]
+            match = CATEGORY_ID.fullmatch(path)
+            category_id = match[1] if match else "category"
             name = f"{stem} ({category_id})"
             while name.casefold() in used_names:
                 name += "_"
@@ -388,28 +422,40 @@ def export_categories(batches, directory, extra_output=None, *, columns=FIELDS):
         file = directory / f"{name}.csv"
         write_csv(file, ("product_id", *columns), rows)
         files.append((file, category))
+        log(f"  💾 Сохранено: {file.name} ({len(rows)} строк)")
 
     products = {}
     memberships = {}
+    product_links = {}
+    total_before = 0
+    log("🧹 Очистка дубликатов...")
     for file, category in files:
         with file.open(encoding="utf-8-sig", newline="") as stream:
             for row in csv.DictReader(stream):
-                key = row.pop("product_id")
-                products.setdefault(key, row)
+                total_before += 1
+                key = product_key(row, "product_id", "weight_or_volume", "price_rub")
+                row.pop("product_id")
+                if key not in products or prefer_observation(row, products[key], "price_rub"):
+                    products[key] = row
+                if row.get("product_url"):
+                    product_links.setdefault(key, row["product_url"])
                 memberships.setdefault(key, set()).add(category)
     for key, paths in memberships.items():
         parents = {p[0] for p in paths if len(p) > 1}
         products[key]["category"] = " | ".join(
             " > ".join(p) for p in sorted(paths) if len(p) > 1 or p[0] not in parents
         )
+        if not products[key].get("product_url") and key in product_links:
+            products[key]["product_url"] = product_links[key]
 
-    combined = directory / "Magnit_ALL_PRODUCTS.csv"
+    combined = directory / COMBINED_RESULTS.name
     write_csv(combined, columns, products.values())
-    if extra_output and extra_output.resolve() != combined.resolve():
+
+    if extra_output and extra_output.resolve() not in (combined.resolve(), COMBINED_RESULTS.resolve()):
         if any(extra_output.resolve() == file.resolve() for file, _ in files):
             raise ValueError("The additional output path matches a category CSV")
         write_csv(extra_output, columns, products.values())
-    print(f"Saved {len(files)} category files and {len(products)} unique products to {combined}")
+    log_summary(len(files), total_before, len(products), COMBINED_RESULTS)
 
 
 def main():
@@ -418,46 +464,93 @@ def main():
     source.add_argument("--catalog-url", default=DEFAULT_CATALOG_URL,
                         help=f"Store catalog URL (default: {DEFAULT_CATALOG_URL})")
     source.add_argument("--shop-code", help="Use a different shop code with shopType=1")
+    parser.add_argument("--select-shop", action="store_true",
+                        help="Pause to let the user pick a shop in the browser "
+                             "(ignored when --shop-code is given)")
     args = parser.parse_args()
-    catalog_url = args.catalog_url
+
+    with run_output("Магнит", RESULTS_DIR, COMBINED_RESULTS, (*FIELDS, "product_url")):
+        scrape(args, parser)
+
+
+def scrape(args, parser):
+
+    state = load_state()
+    shop = None
+
     if args.shop_code is not None:
         catalog_url = shop_url(DEFAULT_CATALOG_URL, args.shop_code, "1")
-    try:
-        catalog_shop(catalog_url)
-    except ValueError as exc:
-        parser.error(str(exc))
+        shop = (args.shop_code, "1")
+        try:
+            catalog_shop(catalog_url)
+        except ValueError as exc:
+            parser.error(str(exc))
+    elif state and not args.select_shop:
+        code = _normalize(state.get("shopCode", ""))
+        shop_type = _normalize(state.get("shopType", ""))
+        if SHOP_CODE_RE.match(code) and SHOP_TYPE_RE.match(shop_type):
+            catalog_url = shop_url(DEFAULT_CATALOG_URL, code, shop_type)
+            shop = (code, shop_type)
+            log(f"♻️  Используем сохранённый магазин: shopCode={code}, shopType={shop_type}")
+        else:
+            catalog_url = args.catalog_url
+            state = None
+        try:
+            catalog_shop(catalog_url)
+        except ValueError as exc:
+            parser.error(str(exc))
+    else:
+        catalog_url = args.catalog_url
+        try:
+            catalog_shop(catalog_url)
+        except ValueError as exc:
+            parser.error(str(exc))
+
     options = webdriver.ChromeOptions()
     options.add_argument("--window-size=1440,1000")
+    log("🌐 Запускаем браузер...")
     with webdriver.Chrome(options=options) as driver:
         driver.set_page_load_timeout(50)
+
+        # If we have saved cookies, open magnit.ru first so Selenium can
+        # accept them, then go to the catalog.
+        if state and state.get("cookies"):
+            driver.get("https://magnit.ru/")
+            apply_cookies(driver, state["cookies"])
+
         driver.get(catalog_url)
-        print("You have 45 seconds to select the shop and open the catalog in this Chrome tab.", flush=True)
-        time.sleep(45)
+
+        if shop is None:
+            log("You have 45 seconds to select the shop and open the catalog in this Chrome tab.")
+            time.sleep(45)
+
         selected = driver.current_url
         parts = urlsplit(selected)
         if parts.scheme != "https" or parts.netloc != "magnit.ru":
             raise ValueError(f"Expected a Magnit page, got {selected}")
         query = parse_qs(parts.query)
-        code = query.get("shopCode", [""])[0] or (driver.get_cookie("shopCode") or {}).get("value", "")
-        shop_type = query.get("shopType", [""])[0] or (driver.get_cookie("shopType") or {}).get("value", "")
-        shop = (code, shop_type) if code.isascii() and code.isdigit() and shop_type.isdigit() else None
-        folder = code if re.fullmatch("[0-9]+", code) else datetime.now().strftime("manual_%Y%m%d_%H%M%S")
-        destination = Path(__file__).resolve().parent / "magnit_shop_results" / folder
-        destination.mkdir(parents=True, exist_ok=True)
-        started = datetime.now()
-        log_path = destination / f"_parsing_magnit_{started:%d-%m-%Y}.txt"
-        with log_path.open("a", encoding="utf-8", buffering=1) as log:
-            def report(message):
-                print(message, flush=True)
-                print(message, file=log, flush=True)
+        detected_code = _normalize(query.get("shopCode", [""])[0])
+        detected_type = _normalize(query.get("shopType", [""])[0])
 
-            report(f"Started {started:%Y-%m-%d %H:%M:%S}\nSelected page: {selected}\nLog: {log_path}")
-            try:
-                export_categories(batches(driver, selected, shop, report), destination, columns=(*FIELDS, "product_url"))
-            except (ValueError, OSError, WebDriverException, KeyboardInterrupt) as exc:
-                report(f"Stopped: {type(exc).__name__} {exc}")
-                raise
-            report(f"Completed {datetime.now():%Y-%m-%d %H:%M:%S}. Saved {destination / 'Magnit_ALL_PRODUCTS.csv'}")
+        if not (SHOP_CODE_RE.match(detected_code) and SHOP_TYPE_RE.match(detected_type)):
+            detected_code = _normalize((driver.get_cookie("shopCode") or {}).get("value", ""))
+            detected_type = _normalize((driver.get_cookie("shopType") or {}).get("value", ""))
+
+        detected_shop = (
+            (detected_code, detected_type)
+            if SHOP_CODE_RE.match(detected_code) and SHOP_TYPE_RE.match(detected_type)
+            else None
+        )
+
+        if shop is None:
+            shop = detected_shop
+        elif detected_shop and detected_shop != shop:
+            log(f"⚠️  Shop changed during navigation: expected {shop}, detected {detected_shop}")
+            shop = detected_shop
+
+        log(f"Selected page: {selected}")
+        export_categories(batches(driver, selected, shop, log), RESULTS_DIR,
+                          columns=(*FIELDS, "product_url"))
 
 
 if __name__ == "__main__":

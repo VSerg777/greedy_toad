@@ -1,4 +1,4 @@
-"""Shared output and logging for the three Rev2 scrapers."""
+"""Shared output, deduplication and logging for store scrapers."""
 
 import csv
 import json
@@ -25,15 +25,16 @@ def log(message, level=logging.INFO):
 
 
 @contextmanager
-def run_output(shop, directory, combined_csv):
+def run_output(shop, directory, combined_csv, fields):
     """Start a fresh shop-specific output directory and stream one log to both destinations."""
+    if combined_csv.resolve().is_relative_to(directory.resolve()):
+        raise ValueError("Папка сбора не должна содержать рабочий CSV")
     directory.mkdir(parents=True, exist_ok=True)
     for path in directory.iterdir():
         if path.is_dir() and not path.is_symlink():
             shutil.rmtree(path)
         else:
             path.unlink()
-    combined_csv.unlink(missing_ok=True)
 
     formatter = logging.Formatter(
         f"%(asctime)s | {shop} | %(levelname)s | %(message)s", "%Y-%m-%d %H:%M:%S"
@@ -49,6 +50,10 @@ def run_output(shop, directory, combined_csv):
     log(f"Итоговый CSV: {combined_csv}")
     try:
         yield
+        # The store-specific copy is the candidate. Only a normally completed
+        # run may publish it at the path watched by the dashboard.
+        publish_catalog(directory / combined_csv.name, combined_csv, fields)
+        log(f"Итоговый CSV сохранён: {combined_csv}")
     except BaseException:
         log(traceback.format_exc(), logging.ERROR)
         log(f"STOPPED | {time.monotonic() - started:.1f} с", logging.ERROR)
@@ -93,7 +98,7 @@ def log_summary(categories_count, raw_count, unique_count, combined_csv):
     log(f"Всего строк по категориям: {raw_count}")
     log(f"Уникальных товаров: {unique_count}")
     log(f"Дубликатов удалено: {raw_count - unique_count}")
-    log(f"Итоговый CSV сохранён: {combined_csv}")
+    log(f"Подготовлен к проверке: {combined_csv.name}")
 
 
 def product_key(row, id_field, weight_field, price_field):
@@ -110,6 +115,53 @@ def numeric_price(value):
     except InvalidOperation:
         return Decimal("Infinity")
     return price if price.is_finite() and price > 0 else Decimal("Infinity")
+
+
+def catalog_counts(path, fields):
+    """Check the on-disk export, counting offers that can participate in comparisons."""
+    price, stock = ("price_rub", "stock_status") if "price_rub" in fields else ("price", "in_stock")
+    total = usable = 0
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream, strict=True)
+        headers = reader.fieldnames or []
+        if len(set(headers)) != len(headers) or set(headers) != set(fields):
+            raise ValueError(f"{path.name}: неверные столбцы CSV. Ожидаются {list(fields)}")
+        for row in reader:
+            if None in row or None in row.values() or not row["name"].strip():
+                raise ValueError(f"{path.name}: повреждена строка {reader.line_num}")
+            total += 1
+            if row[stock].strip().lower() in ("false", "out_of_stock"):
+                continue
+            if numeric_price(row[price]).is_finite():
+                usable += 1
+    return total, usable
+
+
+def publish_catalog(candidate, destination, fields):
+    """Keep the live CSV readable until the entire new catalog passes validation."""
+    if not candidate.is_file():
+        raise ValueError(f"Парсер не создал итоговый файл {candidate.name}")
+    rows, offers = catalog_counts(candidate, fields)
+    if not offers:
+        raise ValueError(f"{candidate.name}: нет товаров с доступной ценой ({rows} строк)")
+    if destination.exists():
+        try:
+            previous_rows, previous_offers = catalog_counts(destination, fields)
+        except (csv.Error, ValueError):
+            # A corrupt legacy file should not prevent a validated first replacement.
+            log(f"{destination.name}: старый файл повреждён, сравнение объёма пропущено.", logging.WARNING)
+            previous_rows = previous_offers = 0
+        if rows < previous_rows * 0.75 or offers < previous_offers * 0.75:
+            raise ValueError(
+                f"{destination.name}: каталог сократился более чем на 25%. "
+                f"Строк: {previous_rows} → {rows}, предложений с ценой: {previous_offers} → {offers}. "
+                f"Предыдущий CSV сохранён. Проверьте {candidate}."
+            )
+
+    # The temporary file must be on the destination filesystem for atomic replacement.
+    with candidate.open(encoding="utf-8", newline="") as stream:
+        with atomic_file(destination, "utf-8", "") as output:
+            shutil.copyfileobj(stream, output)
 
 
 def prefer_observation(candidate, current, price_field, *, prefer_on_tie=False):

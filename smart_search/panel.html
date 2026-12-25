@@ -7,6 +7,14 @@
 .comparison-mode button{font:inherit;padding:12px 18px;border:1px solid #96aba1;border-radius:8px;background:white;color:var(--ink);cursor:pointer}
 .comparison-mode button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:white;font-weight:650}
 .smart-panel h2{font-size:1.55rem}.smart-query{display:flex;gap:8px;align-items:stretch}
+.smart-only{display:flex;align-items:center;gap:7px;font-size:.88rem;margin:11px 0}
+.smart-only input{accent-color:var(--green);width:16px;height:16px}
+#smart-hints:empty,.smart-shortcuts:empty{display:none}
+#smart-hints{color:var(--ink);margin:8px 0;overflow-wrap:anywhere}
+#smart-hints button,.smart-shortcuts button{font-size:.87rem;padding:5px 10px;border-radius:20px}
+.smart-shortcuts{display:flex;flex-wrap:wrap;gap:5px;grid-column:1/-1}
+.smart-shortcuts button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+#smart-hints p{margin:8px 0}
 .smart-query input{flex:1;min-width:0;font:inherit;border:1px solid #96aba1;border-radius:6px;padding:12px;background:white}
 .smart-panel button{font:inherit;border:1px solid #96aba1;border-radius:6px;padding:9px 14px;background:white;color:var(--ink);cursor:pointer}
 .smart-panel button.primary{background:var(--green);color:white;border-color:var(--green)}
@@ -34,9 +42,12 @@
 <div class="smart-panel" id="smart-panel">
   <h2 id="smart-heading">Что будем покупать или готовить?</h2>
   <form id="smart-form" class="smart-query"><input id="smart-query" maxlength="500" required placeholder="Например, борщ с говядиной на 4 человека" aria-label="Запрос к локальной модели"><button class="primary" id="smart-submit">Подобрать продукты</button></form>
+  <label class="smart-only"><input type="checkbox" id="smart-names-only"><span id="smart-only-text">Только по названиям товаров · без модели</span></label>
+  <div id="smart-hints" role="status"></div>
   <div class="smart-history" id="smart-history" role="group" aria-label="Недавние запросы"></div>
   <p id="smart-status" role="status">Введите продукты или название блюда. Разделяйте позиции запятой (,) или точкой с запятой (;).</p>
-  <progress id="smart-progress" aria-labelledby="smart-status" hidden></progress>
+  <small id="smart-refinement" role="status"></small>
+  <progress id="smart-progress" aria-labelledby="smart-status smart-refinement" hidden></progress>
   <div id="smart-plan" hidden><h3 id="smart-title"></h3><div id="smart-slots"></div><small id="smart-review">Цены пересчитываются на общую меру для всех выбранных магазинов.</small></div>
   <div id="smart-mixed" hidden></div>
 </div>

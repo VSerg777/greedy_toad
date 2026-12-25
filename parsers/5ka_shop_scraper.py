@@ -1,11 +1,23 @@
 import asyncio
 import json
 import os
-import csv
-import datetime
 import re
+import sys
+from pathlib import Path
+
 from patchright.async_api import async_playwright
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if not __package__:
+    # Direct script execution only puts parsers/ on the import path.
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from service_scripts._parser_output import deduplicate_plu, log, log_summary, run_output, write_csv, write_json
+
+
+# ==========================================
+# 📦 СПИСОК КАТЕГОРИЙ
+# ==========================================
 CATEGORIES = {
     "«Пятёрочка» выручает!": "https://5ka.ru/catalog/«pyatyorochka»-vyruchaet!--251C17045/",
     "Скидки недели": "https://5ka.ru/catalog/skidki-nedeli--251C17046/",
@@ -136,19 +148,17 @@ FIELDNAMES = [
 ]
 
 LIMIT = 500
-MAX_OFFSET = 1000          # hard API cap: limit + offset <= 1000
+MAX_OFFSET = 1000
 MAX_RETRIES = 3
 MAX_DEPTH = 3
 MAX_SUBCATS = 60
-RESULTS_DIR = "results_5ka"
-
-log_messages = []
-def log(msg):
-    print(msg)
-    log_messages.append(msg)
 
 
-# ---------------- product extractor (+ product URL) ----------------
+COMBINED_RESULTS = PROJECT_ROOT / "product_lists" / "5_KA_ALL_PRODUCTS.csv"
+STATE_JSON = PROJECT_ROOT / "service_scripts" / "5ka_state.json"
+RESULTS_DIR = PROJECT_ROOT / "product_lists" / "results_5ka"
+
+# ---------------- product extractor ----------------
 def extract_products(data, parent_name=""):
     items = []
     if isinstance(data, dict):
@@ -167,7 +177,6 @@ def extract_products(data, parent_name=""):
             elif "image_url" in data:
                 image_url = data["image_url"]
 
-            # --- build product card URL (5ka format: /product/{slug}--{plu}/) ---
             plu_val = data.get("plu")
             slug = data.get("slug") or data.get("url_slug") or data.get("code")
             if slug and plu_val:
@@ -202,7 +211,6 @@ def extract_products(data, parent_name=""):
         for item in data:
             items.extend(extract_products(item, parent_name))
     return items
-
 
 # ---------------- HTTP helper ----------------
 async def _fetch_json(page, url, headers, retries=MAX_RETRIES):
@@ -241,8 +249,7 @@ async def _fetch_json(page, url, headers, retries=MAX_RETRIES):
                 await asyncio.sleep(2 ** attempt)
     return last
 
-
-# ---------------- subcategory discovery from DOM ----------------
+# ---------------- subcategory discovery ----------------
 async def extract_subcategory_links(page, exclude_id):
     try:
         result = await page.evaluate("""
@@ -279,11 +286,9 @@ async def extract_subcategory_links(page, exclude_id):
         log(f"  ⚠️ Ошибка извлечения подкатегорий: {e}")
         return []
 
-
 # ---------------- paginated fetch ----------------
-async def fetch_all_pages(page, api_base, store_id, cat_id, parent_name, device_id,
-                          include_subcategories=True):
-    all_products = {}
+async def fetch_all_pages(page, api_base, store_id, cat_id, parent_name, device_id, include_subcategories=True):
+    all_products = []
     offset = 0
     page_count = 0
     hit_cap = False
@@ -329,32 +334,25 @@ async def fetch_all_pages(page, api_base, store_id, cat_id, parent_name, device_
             break
         seen_signatures.add(sig)
 
-        new = 0
-        for p in products:
-            if p["plu"] not in all_products:
-                all_products[p["plu"]] = p
-                new += 1
+        all_products.extend(products)
         page_count += 1
-        log(f"  📄 Стр. {page_count}: +{new} (всего {len(all_products)}, offset={offset})")
+        log(f"  📄 Стр. {page_count}: +{len(products)} (всего строк: {len(all_products)}, offset={offset})")
 
         if len(products) < LIMIT:
             log("  ✅ Последняя страница.")
             break
         offset += LIMIT
 
-    return list(all_products.values()), page_count, hit_cap
+    return all_products, page_count, hit_cap
 
-
-# ---------------- recursive complete fetch ----------------
-async def fetch_category_complete(page, api_base, store_id, cat_id, cat_name,
-                                  device_id, cat_url, depth=0):
+# ---------------- recursive fetch ----------------
+async def fetch_category_complete(page, api_base, store_id, cat_id, cat_name, device_id, cat_url, depth=0):
     if depth > MAX_DEPTH:
         log(f"  ⚠️ Максимальная глубина рекурсии ({MAX_DEPTH}).")
         return [], 0
 
     products, pages, hit_cap = await fetch_all_pages(
-        page, api_base, store_id, cat_id, cat_name, device_id,
-        include_subcategories=True,
+        page, api_base, store_id, cat_id, cat_name, device_id, include_subcategories=True,
     )
 
     if not hit_cap:
@@ -383,59 +381,73 @@ async def fetch_category_complete(page, api_base, store_id, cat_id, cat_name,
     for sc in subcats:
         log(f"     • {sc['name']} ({sc['id']})")
 
-    all_products = {p["plu"]: p for p in products}
+    all_products = list(products)
     total_pages = pages
 
     for i, sub in enumerate(subcats, 1):
         log(f"  ↳ [{i}/{len(subcats)}] {sub['name']}")
         try:
             sub_products, sub_pages = await fetch_category_complete(
-                page, api_base, store_id, sub["id"], cat_name, device_id,
-                sub["url"], depth + 1,
+                page, api_base, store_id, sub["id"], cat_name, device_id, sub["url"], depth + 1,
             )
         except Exception as e:
             log(f"     ❌ Ошибка: {e}")
             continue
 
-        added = 0
-        for p in sub_products:
-            if p["plu"] not in all_products:
-                all_products[p["plu"]] = p
-                added += 1
+        all_products.extend(sub_products)
         total_pages += sub_pages
-        log(f"     +{added} новых (итого {len(all_products)})")
+        log(f"     +{len(sub_products)} строк (итого {len(all_products)})")
 
-    return list(all_products.values()), total_pages
+    return all_products, total_pages
 
-
-# ---------------- per-category save (called inside the loop) ----------------
+# ---------------- save category ----------------
 def save_category(cat_name, products):
     safe = cat_name.replace(" ", "_")
     json_path = os.path.join(RESULTS_DIR, f"{safe}.json")
     csv_path = os.path.join(RESULTS_DIR, f"{safe}.csv")
-    with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(products, f, ensure_ascii=False, indent=2)
-    with open(csv_path, "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=FIELDNAMES)
-        w.writeheader()
-        w.writerows(products)
+    write_json(json_path, products)
+    write_csv(csv_path, FIELDNAMES, products)
     return json_path, csv_path
-
 
 # ---------------- main ----------------
 async def main():
-    os.makedirs(RESULTS_DIR, exist_ok=True)
+    log("🚀 СКРИПТ ЗАПУЩЕН")
+
+    # 2. Проверка файла сессии
+    if os.path.exists(STATE_JSON):
+        log("✅ Файл 5ka_state.json найден")
+    else:
+        log("⚠️ Файл 5ka_state.json НЕ НАЙДЕН (адрес не будет выбран)")
+        
+    # 3. Проверка списка категорий
+    log(f"📦 Загружено категорий: {len(CATEGORIES)}")
+    
+    # 4. Проверка браузера
+    log("🌐 Запускаем браузер...")
+    
     all_categories_data = {}
 
     log(f"ℹ️ LIMIT={LIMIT}, MAX_OFFSET={MAX_OFFSET}, MAX_DEPTH={MAX_DEPTH}")
 
     async with async_playwright() as p:
         context = await p.chromium.launch_persistent_context(
-            user_data_dir="./chrome_profile_5ka",
+            user_data_dir=PROJECT_ROOT / "service_scripts" / "profiles" / "chrome_profile_5ka",
             channel="chrome",
             headless=False,
             viewport={"width": 1440, "height": 900},
         )
+
+        # === ЗАГРУЗКА СЕССИИ ===
+        if os.path.exists(STATE_JSON):
+            log("♻️ Загружаем сохраненную сессию из 5ka_state.json...")
+            with open(STATE_JSON, "r", encoding="utf-8") as f:
+                state = json.load(f)
+            if state.get("cookies"):
+                await context.add_cookies(state["cookies"])
+                log(f"✅ Восстановлено {len(state['cookies'])} cookie.")
+        else:
+            log("⚠️ Файл 5ka_state.json не найден. Возможно, адрес не выбран.")
+
         page = context.pages[0] if context.pages else await context.new_page()
 
         first_request_info = {}
@@ -454,8 +466,8 @@ async def main():
 
         page.on("response", handle_response)
 
-        for cat_name, url in CATEGORIES.items():
-            log(f"\n--- Обработка категории: {cat_name} ---")
+        for index, (cat_name, url) in enumerate(CATEGORIES.items(), 1):
+            log(f"--- Категория {index}/{len(CATEGORIES)}: {cat_name} ---")
             first_request_info.clear()
 
             try:
@@ -481,7 +493,7 @@ async def main():
                             break
                 if not device_id:
                     device_id = "web-1234567890"
-                log(f"  🆔 x-device-id: {device_id}")
+                log("Идентификатор устройства получен.")
 
                 api_base = "https://5d.5ka.ru/api/catalog/v2"
                 final_products, pages_count = await fetch_category_complete(
@@ -503,43 +515,22 @@ async def main():
 
         await context.close()
 
-    # ---- FINAL: ALL_PRODUCTS with dedup by PLU ----
+    save_all_products(all_categories_data)
+
+
+def save_all_products(all_categories_data):
+    # ---- FINAL: ALL_PRODUCTS ----
     log("\n💾 Собираем ALL_PRODUCTS с дедупликацией по PLU...")
     total_before = sum(len(v) for v in all_categories_data.values())
-    seen = {}
-    for _cat_name, prods in all_categories_data.items():
-        for p in prods:
-            key = str(p.get("plu"))
-            if key not in seen:
-                seen[key] = p
-    all_products = list(seen.values())
-    duplicates_removed = total_before - len(all_products)
+    all_products = deduplicate_plu(all_categories_data)
 
-    all_json = os.path.join(RESULTS_DIR, "ALL_PRODUCTS.json")
-    all_csv = os.path.join(RESULTS_DIR, "ALL_PRODUCTS.csv")
-    with open(all_json, "w", encoding="utf-8") as f:
-        json.dump(all_products, f, ensure_ascii=False, indent=2)
-    with open(all_csv, "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=FIELDNAMES)
-        w.writeheader()
-        w.writerows(all_products)
+    all_json = RESULTS_DIR / "5KA_ALL_PRODUCTS.json"
+    all_csv = RESULTS_DIR / COMBINED_RESULTS.name
+    write_json(all_json, all_products)
+    write_csv(all_csv, FIELDNAMES, all_products)
 
-    log(f"  Всего строк по категориям: {total_before}")
-    log(f"  Уникальных PLU:            {len(all_products)}")
-    log(f"  Дубликатов удалено:        {duplicates_removed}")
-    log(f"  → {os.path.basename(all_json)} / {os.path.basename(all_csv)}")
-
-    log("\n🎉 Готово!")
-    log(f"   Категорий обработано: {len(all_categories_data)}")
-    log(f"   Уникальных товаров:   {len(all_products)}")
-
-    with open(os.path.join(RESULTS_DIR, "run_summary.txt"), "w", encoding="utf-8") as f:
-        f.write("Отчёт по парсингу 5ka.ru\n")
-        f.write(f"Дата: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
-        f.write("=" * 50 + "\n")
-        for msg in log_messages:
-            f.write(msg + "\n")
-
+    log_summary(len(all_categories_data), total_before, len(all_products), COMBINED_RESULTS)
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    with run_output("Пятёрочка", RESULTS_DIR, COMBINED_RESULTS, FIELDNAMES):
+        asyncio.run(main())
