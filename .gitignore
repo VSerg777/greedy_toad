@@ -1,0 +1,13 @@
+.venv/
+.env
+.env.*
+__pycache__/
+*.py[cod]
+.DS_Store
+*.log
+*.csv
+*.zip
+*.pem
+*.key
+!planner.json.gz
+!public/*.html.gz
