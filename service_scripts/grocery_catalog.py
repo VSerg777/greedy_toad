@@ -256,7 +256,7 @@ FILES = {
 STOCKED_PLU_CATALOGS = frozenset(('Lenta', 'Perekrestok', 'Bristol', 'Hochu', 'Portmarket', 'Rusalka'))
 LEGACY_HOCHU = 'hochu_products.csv'
 # Temporarily exclude these sources from all dashboard tabs and exports.
-PAUSED_SHOPS = frozenset({"Perekrestok", "KB"})
+PAUSED_SHOPS = frozenset({"Perekrestok"})
 ADDITIONAL_CATALOGS = {
     'Lenta': ('LENTA_ALL_PRODUCTS.csv', 'parent_category'),
     'Perekrestok': ('PEREKRESTOK_ALL_PRODUCTS.csv', 'parent_category'),
@@ -739,7 +739,10 @@ def iter_shop_rows(path, shop, *, include_unknown_stock=False):
             unknown = stock and row[stock].strip().lower() in ('', 'unknown')
             accept_unknown = unknown and (include_unknown_stock or shop in STOCKED_PLU_CATALOGS)
             excluded = ''
-            if stock and row[stock] != available and not accept_unknown:
+            if shop == 'KB' and (row.get('availability', '').strip().casefold() == 'нет в наличии'
+                                 or row.get('in_stock', '').strip().lower() in ('false', 'out_of_stock')):
+                excluded = 'Нет в наличии'
+            elif stock and row[stock] != available and not accept_unknown:
                 excluded = 'Нет в наличии'
             elif key in seen:
                 excluded = 'Повторные записи товара'
