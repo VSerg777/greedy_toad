@@ -773,7 +773,6 @@ def read_shop(folder, shop, *, include_unknown_stock=False, plu_index=None):
         audit['Строк в каталоге'] += 1
         if item.unknown_stock:
             audit['Наличие не указано'] += 1
-            raw['unknown_stock'] = True
         audit[status] += 1
         if item.excluded:
             if status == 'Нет в наличии':
@@ -813,8 +812,6 @@ def read_shop(folder, shop, *, include_unknown_stock=False, plu_index=None):
                          url=url, basis=basis, estimated=basis.startswith('*'), cost=rub / size))
         products.append(dict(shop=shop, line=staple.name, section=raw['section'], title=row['name'], row=row_number,
                              url=url, listed_size=listed_size, raw_price=item.raw_price, raw_size=raw_size, price=rub, size=size, rate=rub / size, basis=basis, estimated=basis.startswith('*'), unit=staple.unit))
-        if item.unknown_stock:
-            products[-1]['unknown_stock'] = True
     return products, audit, catalog, evidence
 
 
@@ -1523,7 +1520,6 @@ function selectBasket(){
 el('basket').onchange=selectBasket;
 const auditNotes={
  'Товары раздела':'Все строки раздела в каталоге магазина. В карточке товара можно проверить цену и фасовку.',
- 'Наличие не указано':'Магазин не сообщил об остатках. Такие товары могут участвовать в расчёте. Эта строка пересекается с другими показателями, поэтому её не нужно прибавлять к итогу.',
  'не указано количество яиц':'Не удалось определить число яиц в упаковке и рассчитать цену за штуку.',
  'Строк в каталоге':'Все строки исходного CSV, включая повторы и товары, которых нет в наличии.',
  'Категория определена':'Дашборд нашёл группу сравнения и рассчитал цену за общую единицу. Например, свежий виноград сравнивается по цене за килограмм, а изюм входит в отдельную группу.',
@@ -1568,9 +1564,6 @@ function showAuditRows(list,shop,reason,start=0){
  }
  const count=search||section?rows.length:data.audits[shop][reason];
  if(reason==='Категория определена')rows=catalogProducts.filter(p=>p.shop===shop);
- if(reason==='Наличие не указано'){
-   rows=catalogProducts.filter(p=>p.shop===shop && p.unknown_stock).concat(Object.values(details).flat().filter(p=>p.unknown_stock));
- }
  if(reason==='Строк в каталоге'){
    rows=catalogProducts.filter(p=>p.shop===shop).concat(...Object.values(details)).sort((a,b)=>a.row-b.row);
  }
@@ -1638,6 +1631,7 @@ function renderCatalogStats(){
  const total=key=>availableShops.reduce((sum,shop)=>sum+(data.audits[shop][key]||0),0).toLocaleString('ru-RU');
  el('catalog-total').textContent='Магазинов: '+availableShops.length+' · Строк в каталогах: '+total('Строк в каталоге')+' · Сопоставимых предложений: '+total('Категория определена');
  const reasons=new Set(availableShops.flatMap(shop=>Object.keys(data.audits[shop])));
+ reasons.delete('Наличие не указано');
  const labels=[...Object.keys(auditNotes).filter(key=>reasons.has(key)),...Array.from(reasons).filter(key=>!auditNotes[key])];
  el('audit-notes').innerHTML=labels.map(key=>'<dt>'+esc(key)+'</dt><dd>'+esc(auditNotes[key]||'Строки, отмеченные при проверке каталога.')+'</dd>').join('');
  renderCatalogTable('audit',labels);
