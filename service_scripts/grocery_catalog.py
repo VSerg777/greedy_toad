@@ -706,6 +706,10 @@ def iter_shop_rows(path, shop, *, include_unknown_stock=False):
     seen = set()
     with path.open(encoding='utf-8-sig', newline='') as stream:
         reader = csv.DictReader(stream)
+        # Older KB exports use product_id/category/volume. The current scraper
+        # publishes the same column names as the other regional catalogs.
+        if shop == 'KB' and 'plu' in (reader.fieldnames or []):
+            identity, category, weight = 'plu', 'parent_category', 'weight'
         required = {identity, price, weight, category, stock, 'name'} - {None}
         if missing := required - set(reader.fieldnames or []):
             raise ValueError(f'{path.name} lacks columns {sorted(missing)}')
