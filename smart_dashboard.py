@@ -942,6 +942,12 @@ def catalog_version(folder):
     for path in paths:
         stat = path.stat()
         version[path.name] = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
+        metadata = path.with_suffix('.meta.json')
+        try:
+            stamp = metadata.stat()
+        except FileNotFoundError:
+            continue
+        version[metadata.name] = (stamp.st_ino, stamp.st_size, stamp.st_mtime_ns)
     return version
 
 

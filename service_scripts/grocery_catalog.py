@@ -10,6 +10,7 @@ import sys
 import tempfile
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from itertools import combinations
 from pathlib import Path
 from statistics import mean, median
@@ -847,6 +848,43 @@ def catalog_files(folder):
     return files
 
 
+MOSCOW = timezone(timedelta(hours=3))
+
+
+def catalog_timestamp(path):
+    """Match the successful parser run to this CSV, including pre-metadata catalogs."""
+    stat = path.stat()
+    saved = datetime.fromtimestamp(stat.st_mtime, MOSCOW)
+    parsed = None
+    try:
+        meta = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8"))
+        if meta["size"] == stat.st_size and meta["mtime_ns"] == stat.st_mtime_ns:
+            timestamp = datetime.fromisoformat(meta["parsed_at"])
+            if timestamp.tzinfo is not None:
+                parsed = timestamp.astimezone(MOSCOW)
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    if parsed is None:
+        # Legacy local logs use the Mac's local time. Require the exact CSV and
+        # a successful finish in the same seconds as the atomic publication.
+        for candidate in path.parent.glob("results_*/" + path.name):
+            try:
+                with (candidate.parent / "_run.log").open("rb") as stream:
+                    stream.seek(max(0, stream.seek(0, 2) - 4096))
+                    tail = stream.read().decode("utf-8", errors="replace").splitlines()
+                if len(tail) < 2 or "FINISHED |" not in tail[-1] or not tail[-2].endswith(path.name):
+                    continue
+                finished = datetime.strptime(tail[-1][:19], "%Y-%m-%d %H:%M:%S").astimezone(MOSCOW)
+                if abs((finished - saved).total_seconds()) <= 3:
+                    parsed = finished
+                    break
+            except (OSError, ValueError):
+                continue
+    stamp = parsed or saved
+    return dict(iso=stamp.isoformat(timespec="seconds"), label=stamp.strftime("%d.%m.%Y · %H:%M"),
+                source="parser" if parsed else "csv")
+
+
 def analyze(folder, *, include_unknown_stock=False):
     files = catalog_files(folder)
     products, audits, catalogs, audit_details = [], {}, {}, {}
@@ -887,6 +925,7 @@ def analyze(folder, *, include_unknown_stock=False):
                                                'цена за упаковку из каталога, фасовка требует проверки'])
     return dict(search_index=search_index, audit_details=audit_details, baskets=BASKETS, lines=lines,
                 products=matched, audits=audits, active=active, files=files, pairs=pairs,
+                catalog_times={shop: catalog_timestamp(folder / files[shop]) for shop in active},
                 additional_shops=[shop for shop in files if shop in ADDITIONAL_CATALOGS],
                 unknown_stock=[shop for shop in active if files[shop] == LEGACY_HOCHU or
                                (shop in ADDITIONAL_CATALOGS and shop not in STOCKED_PLU_CATALOGS) or
@@ -919,6 +958,14 @@ HTML = '''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewp
 #method tr>:first-child{position:sticky;left:0;background:#e8eee6;white-space:normal;min-width:145px;max-width:260px;z-index:1}
 #method th:first-child{z-index:2}
 #method .source-list small{display:block;white-space:normal;overflow-wrap:anywhere}
+#catalog-times{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+#catalog-times>div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fffefa;min-width:0}
+#catalog-times dt{font-weight:650;overflow-wrap:anywhere}
+#catalog-times dd{margin:4px 0 0;color:var(--green);font-size:.94rem;font-variant-numeric:tabular-nums}
+#catalog-times small{font-size:.82rem;color:#875515;margin-left:6px}
+#catalog-time-note{color:var(--muted);font-size:.89rem}
+@media(max-width:980px){#catalog-times{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:440px){#catalog-times{grid-template-columns:1fr}}
 #catalog-total{font-weight:650;color:var(--green)}
 #audit-notes{display:grid;grid-template-columns:fit-content(28%) 1fr;gap:10px 24px;margin:12px 0 20px;font-size:.94rem}
 #audit-notes dt{font-weight:650}
@@ -1102,6 +1149,9 @@ __SMART_PANEL__
 </details></section>
 
 <details id="method" class="method"><summary>Товары и методика</summary>
+<h3>Последний сбор данных по магазинам · МСК</h3>
+<dl id="catalog-times"></dl>
+<p id="catalog-time-note" hidden>Метка «CSV» означает, что время сбора подтвердить не удалось. Показано время изменения файла.</p>
 <p id="catalog-total"></p>
 <p>Здесь собраны все подключённые магазины. Выбор магазинов на других вкладках на эту статистику не влияет. Цены и наличие взяты из последних загруженных CSV. В магазине они могут измениться после выгрузки.</p>
 <h3>Состав каталогов</h3>
@@ -1576,6 +1626,15 @@ function renderCatalogTable(id,labels,section=false){
  refresh();
 }
 function renderCatalogStats(){
+ const times=data.catalog_times||{};
+ el('catalog-times').innerHTML=availableShops.map(shop=>{
+   const stamp=times[shop];
+   const date=stamp?'<time datetime="'+esc(stamp.iso)+'">'+esc(stamp.label)+'</time>':'Дата неизвестна';
+   const source=stamp?.source==='csv'?'<small>CSV</small>':'';
+   return '<div data-shop="'+esc(shop)+'"><dt>'+esc(shopName(shop))+'</dt><dd>'+date+source+'</dd></div>';
+ }).join('');
+ el('catalog-time-note').hidden=!availableShops.some(shop=>times[shop]?.source==='csv');
+
  const total=key=>availableShops.reduce((sum,shop)=>sum+(data.audits[shop][key]||0),0).toLocaleString('ru-RU');
  el('catalog-total').textContent='Магазинов: '+availableShops.length+' · Строк в каталогах: '+total('Строк в каталоге')+' · Сопоставимых предложений: '+total('Категория определена');
  const reasons=new Set(availableShops.flatMap(shop=>Object.keys(data.audits[shop])));
